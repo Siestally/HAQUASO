@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>人生 RPG：蜂巢星域（原型）</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<aside>
+  <div class="panel">
+    <h1>🔷 蜂巢星域</h1>
+    <p class="sub">每一格都是一場遭遇，選好路線，走到魔王面前</p>
+    <div class="row" style="margin-top:12px"><span>行動點（移動一格 -1）</span></div>
+    <div class="steps-big" id="steps">0</div>
+    <div class="row"><span>生命值</span><span id="hpText"></span></div>
+    <div class="bar"><div id="hpFill" style="background:linear-gradient(90deg,#f43f5e,var(--hp))"></div></div>
+    <div class="row"><span>Lv.<b id="lv">1</b> 經驗值</span><span id="xpText"></span></div>
+    <div class="bar"><div id="xpFill" style="background:linear-gradient(90deg,#34d399,var(--xp))"></div></div>
+    <div class="row"><span>🧠 專注度（影響傷害）</span><span id="focusText"></span></div>
+    <div class="bar"><div id="focusFill"></div><span class="focus-mid"></span></div>
+    <div class="grid4">
+      <div class="stat"><span>攻擊力</span><b>⚔️ <i id="atk"></i></b></div>
+      <div class="stat"><span>金幣</span><b>🪙 <i id="gold"></i></b></div>
+      <div class="stat"><span>藥水（點擊使用）</span><b id="potionBtn" style="cursor:pointer">🧪 <i id="potions"></i></b></div>
+      <div class="stat"><span>擊敗</span><b>💥 <i id="kills"></i></b></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>回報現實行動 → 獲得行動點</h2>
+    <form id="form">
+      <input type="text" id="input" maxlength="200" autocomplete="off" placeholder="你現在在做什麼？" />
+      <button type="submit" id="sendBtn">回報</button>
+    </form>
+    <div class="quick" id="quick"></div>
+  </div>
+
+  <div class="panel">
+    <h2>冒險紀錄 <span id="modeBadge" class="pill">離線模式</span></h2>
+    <div id="log"></div>
+  </div>
+</aside>
+
+<main>
+  <div class="panel top">
+    <div>
+      <div class="floor-name" id="floorName"></div>
+      <p class="sub" id="seedText"></p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="floors" id="floorBar"></div>
+      <button class="ghost" id="dailyBtn">📅 今日星域</button>
+      <button class="ghost" id="randomBtn">🎲 隨機星域</button>
+      <button class="ghost" id="demoBtn" title="上台展示用">⚡ Demo +10 步</button>
+    </div>
+  </div>
+
+  <div id="boardWrap">
+    <svg id="board"></svg>
+
+    <div class="overlay" id="battleOverlay">
+      <div class="card" id="battleCard">
+        <div class="sub" id="mTier">遭遇怪物！</div>
+        <div class="m-emoji" id="mEmoji">👾</div>
+        <div class="m-name" id="mName"></div>
+        <div class="row"><span>怪物 HP</span><span id="mHpText"></span></div>
+        <div class="bar"><div id="mFill"></div></div>
+        <div class="btns">
+          <button id="atkBtn">⚔️ 攻擊</button>
+          <button class="ghost" id="potBtn2">🧪 喝藥水</button>
+          <button class="ghost" id="fleeBtn">🏃 撤退</button>
+        </div>
+        <div class="battle-tip">💡 戰鬥中回報「有生產力的現實行動」，會發動額外的強力一擊！</div>
+      </div>
+    </div>
+
+    <div class="overlay" id="choiceOverlay">
+      <div class="card">
+        <div class="m-emoji" id="cIcon">❓</div>
+        <div class="m-name" id="cTitle"></div>
+        <p class="sub" id="cDesc" style="line-height:1.7"></p>
+        <div class="choice-list" id="cList"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="winOverlay">
+      <div class="card boss">
+        <div class="m-emoji">🏆</div>
+        <div class="m-name">你穿越了蜂巢星域！</div>
+        <p class="sub">拖延魔王已被擊敗，這一輪冒險抵達真正的終點。</p>
+        <div class="win-stats" id="winStats"></div>
+        <div class="btns"><button id="againBtn">🎲 挑戰新的隨機星域</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div id="hoverInfo">點擊發光的相鄰格子前進。滑鼠移到格子上可以查看內容。</div>
+    <div class="legend" style="margin-top:8px">
+      <span>⭐ 起點</span><span>⚔️ 戰鬥</span><span>💀 菁英</span><span>❓ 事件</span><span>🎁 寶箱</span>
+      <span>⛲ 休息</span><span>🛒 商店</span><span>🌀 傳送門</span><span>👑 魔王</span><span>？ 未探索</span>
+    </div>
+  </div>
+</main>
+
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# old version snapshots (kept locally only)
+daily-voyage-*/
+DailyVoyage-update*/
+hex-*/
+*.zip
+*.mp4
+*.pdf
+
+.env
+data/
+node_modules/

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>日常星航 Daily Voyage</title>
+<meta name="description" content="日常星航：把每一天的現實行動變成星域冒險，把每一天疊成一顆漢堡。" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<aside>
+  <div class="panel me-card" id="meCard">
+    <span class="me-av" id="meAvatar">🧙</span>
+    <div class="me-info"><b id="meName">冒險者</b><span class="sub" id="meSub"></span></div>
+    <div class="me-btns"><button class="link-btn" id="editMeBtn">✏️ 角色</button><button class="link-btn" id="logoutBtn">登出</button></div>
+  </div>
+
+  <div class="panel">
+    <h1>🚀 日常星航 <span class="en">Daily Voyage</span></h1>
+    <p class="sub">每一格都是一場遭遇。傳送門藏在星霧裡，自己找出來。</p>
+    <div class="row" style="margin-top:12px"><span>行動點（移動一格 -1）</span></div>
+    <div class="steps-big" id="steps">0</div>
+    <div class="row"><span>生命值</span><span id="hpText"></span></div>
+    <div class="bar"><div id="hpFill" style="background:linear-gradient(90deg,#f43f5e,var(--hp))"></div></div>
+    <div class="row"><span>MP（戰鬥開始時補滿）</span><span id="mpText"></span></div>
+    <div class="bar"><div id="mpFill" style="background:linear-gradient(90deg,#3b82f6,var(--focus))"></div></div>
+    <div class="grid4">
+      <div class="stat"><span>攻擊力</span><b>⚔️ <i id="atk"></i></b></div>
+      <div class="stat"><span>暴擊率 / 暴擊傷害</span><b>🎯 <i id="crit"></i></b></div>
+      <div class="stat"><span>效果命中 / 抗性</span><b>💫 <i id="eff"></i></b></div>
+      <div class="stat"><span>護盾值</span><b>🛡️ <i id="shieldPow"></i></b></div>
+      <div class="stat"><span>金幣</span><b>🪙 <i id="gold"></i></b></div>
+      <div class="stat"><span>藥水（點擊使用）</span><b id="potionBtn" style="cursor:pointer">🧪 <i id="potions"></i></b></div>
+    </div>
+    <div class="row" style="margin-top:12px;align-items:center"><span>技能欄 <b id="slotText"></b></span><button class="link-btn" id="loadoutBtn">🎒 技能配置</button></div>
+    <div id="loadoutChips" class="chips"></div>
+    <div class="row" style="margin-top:10px;align-items:center"><span>已獲得的強化 <b id="upgCount" class="sub"></b></span><button class="link-btn" id="infoBtn">🔍 檢視強化</button></div>
+    <div id="upgList" class="chips"><span class="sub">打贏戰鬥後可以三選一</span></div>
+  </div>
+
+  <!-- 回報表單和冒險紀錄收進側邊抽屜，畫面比較乾淨 -->
+  <div class="panel side-actions">
+    <button type="button" class="big-btn" id="openReport">📝 回報現實行動<small>做了什麼就說，換行動點</small></button>
+    <button type="button" class="ghost wide-btn" id="openLog">📜 冒險紀錄 <span class="pill" id="logCount">0</span></button>
+  </div>
+  <p class="site-legal">© 2026 台師大三姊妹團隊・完全免費、沒有廣告<br>
+    <a href="legal.html#privacy" target="_blank" rel="noopener">隱私權政策</a>・<a href="legal.html#terms" target="_blank" rel="noopener">服務條款</a>・<a href="legal.html#cookies" target="_blank" rel="noopener">Cookie</a>・<a href="legal.html#contact" target="_blank" rel="noopener">聯絡我們</a></p>
+</aside>
+
+<main>
+  <div class="mode-tabs" id="modeTabs" hidden>
+    <button type="button" data-mode="daily" id="tabDaily">📅 今日星域</button>
+    <button type="button" data-mode="world" id="tabWorld">🌌 星域</button>
+  </div>
+  <div class="panel top">
+    <div>
+      <div class="floor-name" id="floorName"></div>
+      <p class="sub" id="seedText"></p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="floors" id="floorBar"></div>
+      <button class="ghost" id="settingsBtn" title="特效、音效">⚙️ 設定</button>
+      <button class="ghost" id="tutorialBtn" title="再看一次新手教學">📖 教學</button>
+      <button class="ghost" id="friendsBtn">👥 好友</button>
+      <button class="ghost" id="restartBtn" title="放棄這一輪，從第一層重新開始（不算破關）">🔄 重新開始這一輪</button>
+      <!-- 這兩個只有管理員看得到（admin.js 的 isAdminUser） -->
+      <button class="ghost admin-btn" id="demoBtn" title="管理員：上台展示用" hidden>⚡ Demo +10 步</button>
+      <button class="ghost admin-btn" id="simBtn" title="管理員：讓 AI 自動玩很多局，看平衡" hidden>🤖 自動模擬</button>
+      <button class="ghost" id="recBtn" title="用日曆查看每天的回報">📅 漢堡日曆</button>
+    </div>
+  </div>
+
+  <div id="boardWrap">
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+    <svg id="board" role="group" aria-label="星域地圖：按 Tab 選擇相鄰的格子，按 Enter 移動"></svg>
+  </div>
+
+  <div class="panel">
+    <div id="hoverInfo">點擊發光的相鄰格子前進。滑鼠移到格子上可以查看內容。</div>
+    <div class="legend" style="margin-top:8px">
+      <span>⭐ 起點</span><span>⚔️ 戰鬥</span><span>💀 菁英</span><span>❓ 事件</span><span>🎁 寶箱</span>
+      <span>⛲ 休息</span><span>🛒 商店</span><span>🌀 傳送門（藏在星霧中）</span><span>🐉 拖延巨龍</span><span>？ 未探索</span>
+    </div>
+  </div>
+</main>
+
+
+<!-- ============ 側邊抽屜：回報現實行動、冒險紀錄 ============ -->
+<div class="drawer-mask" id="drawerMask"></div>
+<button type="button" class="edge-tab right" id="edgeReport" title="回報現實行動">📝<span>回報</span></button>
+<section class="drawer right" id="reportDrawer" aria-label="回報現實行動">
+  <div class="drawer-head">
+    <b>📝 回報現實行動 → 獲得行動點</b>
+    <div style="display:flex;gap:6px"><button class="link-btn" id="recBtn2">📅 漢堡日曆</button><button type="button" class="ghost" data-close>✕</button></div>
+  </div>
+  <div class="drawer-body">
+    
+    <div class="field-label">① 這件事屬於哪一類？<span class="sub">（不選就自動判斷）</span></div>
+    <div class="cat-chips" id="catChips"></div>
+    <div class="field-label">② 花了多久？</div>
+    <div class="time-row">
+      <input type="range" id="minutes" min="5" max="600" step="5" value="30" />
+      <b id="minLabel">30 分鐘</b>
+    </div>
+    <div class="quick" id="timeChips"></div>
+    <div class="field-label">③ 你做了什麼？</div>
+    <form id="form">
+      <input type="text" id="input" maxlength="200" autocomplete="off" placeholder="例如：寫報告第二章" />
+      <button type="submit" id="sendBtn">回報</button>
+    </form>
+    <div class="preview" id="stepPreview"></div>
+    <div class="field-label" style="margin-top:10px">快速回報</div>
+    <div class="quick" id="quick"></div>
+  
+  </div>
+</section>
+<section class="drawer left" id="logDrawer" aria-label="冒險紀錄">
+  <div class="drawer-head">
+    <b>📜 冒險紀錄 <span id="modeBadge" class="pill">離線模式</span></b>
+    <button type="button" class="ghost" data-close>✕</button>
+  </div>
+  <div class="drawer-body log-body">
+    
+    <div id="log"></div>
+  
+  </div>
+</section>
+
+<!-- ============ 戰鬥畫面 ============ -->
+<!-- ============ 彩蛋（劇透注意！見 egg-ui.js） ============ -->
+<div class="modal" id="noteModal">
+  <div class="note-paper">
+    <div class="note-title">📜 泛黃的紙條</div>
+    <p class="note-text" id="noteText"></p>
+    <button class="ghost" id="noteClose" type="button">收起來</button>
+  </div>
+</div>
+<div class="modal lib-modal" id="libModal">
+  <div class="panel lib-box" id="libBox">
+    <div class="lib-head"><div class="lib-title">📚 禁書庫</div><div class="lib-step" id="libStep">試煉 1 / 2</div></div>
+    <p class="lib-desc" id="libDesc"></p>
+    <div class="lib-stage" id="libStage"></div>
+    <div class="lib-foot"><span class="sub" id="libHint"></span><button class="ghost" id="libLeave" type="button">離開書庫</button></div>
+  </div>
+</div>
+<div class="modal lib-modal" id="swordModal">
+  <div class="panel lib-box sword-box">
+    <div class="lib-head"><div class="lib-title">🗡️ 石中劍</div></div>
+    <p class="lib-desc" id="swDesc"></p>
+    <div class="lib-stage" id="swStage"></div>
+    <div class="lib-foot"><span class="sub">誓約之劍，只回應完整的詠唱。</span><button class="ghost" id="swLeave" type="button">先離開</button></div>
+  </div>
+</div>
+<div class="modal" id="originModal">
+  <div class="card origin-card">
+    <div class="or-tag">✨ 你得到了星源技能</div>
+    <div class="m-emoji" id="orIcon">🌑</div>
+    <div class="m-name" id="orName"></div>
+    <p class="sub" id="orDesc" style="line-height:1.7"></p>
+    <p class="or-note" id="orNote"></p>
+    <div class="btns"><button id="orClose" type="button">太帥了</button></div>
+  </div>
+</div>
+
+<!-- ============ 角色數值：強化、技能、稀有度 ============ -->
+<div class="modal" id="infoModal">
+  <div class="panel info-box">
+    <div class="rec-head">
+      <div><h2 style="font-size:18px;color:var(--text);margin:0">📊 角色數值</h2><p class="sub">每一項強化拿了幾級、加了多少，都在這裡。</p></div>
+      <button class="ghost" id="infoClose">✕ 關閉</button>
+    </div>
+    <div class="info-tabs" id="infoTabs">
+      <button data-tab="up" class="on">📈 強化</button><button data-tab="sk">📘 技能</button><button data-tab="rar">💎 稀有度</button>
+    </div>
+    <div class="info-body" id="infoBody"></div>
+  </div>
+</div>
+
+<!-- ============ 設定：特效、音效（放在一起，但各自獨立） ============ -->
+<div class="modal" id="settingsModal">
+  <div class="panel set-box">
+    <div class="rec-head">
+      <div><h2 style="font-size:18px;color:var(--text);margin:0">⚙️ 設定</h2><p class="sub">特效和音效可以<b>分開</b>設定，例如「特效華麗＋音效關閉」。設定會存在這台裝置。</p></div>
+      <button class="ghost" id="setClose">✕ 關閉</button>
+    </div>
+    <div class="set-grid">
+      <section class="set-card">
+        <h3>✨ 技能特效</h3>
+        <div class="seg" id="setFx"><button data-v="off">關閉</button><button data-v="low">簡潔</button><button data-v="high">華麗</button></div>
+        <p class="set-desc" id="setFxDesc"></p>
+        <label class="set-check"><input type="checkbox" id="setShake" /> 畫面震動（只在「華麗」有效）</label>
+      </section>
+      <section class="set-card">
+        <h3>🔊 音效</h3>
+        <div class="seg" id="setSfx"><button data-v="off">關閉</button><button data-v="low">簡潔</button><button data-v="high">最高強度</button></div>
+        <p class="set-desc" id="setSfxDesc"></p>
+        <label class="set-vol">音量 <input type="range" id="setVol" min="0" max="100" step="5" /> <b id="setVolText"></b></label>
+      </section>
+    </div>
+    <p class="set-combo" id="setCombo"></p>
+    <div class="set-preview">
+      <div class="pv-stage" id="pvStage"><span class="pv-me" id="pvMe">🧙</span><span class="pv-target" id="pvTarget">🎯</span></div>
+      <div class="pv-btns" id="pvBtns">
+        <span class="sub">試看 / 試聽：</span>
+        <button data-demo="strike">⚔️ 刀光</button><button data-demo="combo">✴️ 連斬</button><button data-demo="fireball">🔥 火球</button>
+        <button data-demo="smite">⚡ 落雷</button><button data-demo="heal">💚 治癒</button>
+        <button data-demo="phantom" class="r4">⚜️ 幻影劍陣</button><button data-demo="starsigil" class="r4">🪐 星痕魔法陣</button><button data-demo="frostbreath" class="r4">🧊 霜龍吐息</button>
+        <button data-demo="thousand" class="r5">🌸 萬刃歸一</button><button data-demo="dragonfire" class="r5">🐲 焚天龍息</button><button data-demo="genesis" class="r5">🌌 創星魔典</button>
+      </div>
+    </div>
+    <!-- 管理員工具（⚠️ 劇透）：只有管理員看得到，見 admin.js -->
+    <div class="set-admin" id="setAdmin" hidden>
+      <h3>🛠️ 管理員工具 <small>只有管理員看得到</small></h3>
+      <p class="set-desc">星源技能試打：用你現在角色的複製品開一場戰鬥，兩個星源技能都能用。<b>不會存檔、不會解鎖、不會用掉今天的星誓爆裂、不影響排行。</b><br>上方的「⚡ Demo +10 步」「🤖 自動模擬」也只有管理員看得到（Demo 步數會存進存檔，好友排行會在你的名字旁邊標 🛠️）。</p>
+      <div class="pv-btns">
+        <button type="button" data-admin="umbra" class="r6">🌑 試打：我即是暗影（對怠惰）</button>
+        <button type="button" data-admin="oath" class="r6">🌠 試打：星誓爆裂（對菁英怪群）</button>
+        <button type="button" data-admin="cine-umbra" class="ghost">🎬 只看演出：暗影</button>
+        <button type="button" data-admin="cine-oath" class="ghost">🎬 只看演出：星誓</button>
+      </div>
+      <p class="set-desc" id="setAdminMsg"></p>
+    </div>
+    <div class="set-foot"><button class="ghost" id="setReset" type="button">恢復預設</button></div>
+  </div>
+</div>
+
+<!-- ============ 新手教學（第一次進遊戲時自動打開，之後可以按「📖 教學」再看） ============ -->
+<div class="modal" id="tutorialModal">
+  <div class="panel tu-box" role="dialog" aria-labelledby="tuTitle">
+    <div class="tu-top"><span class="tu-step" id="tuStep">1 / 7</span><button type="button" class="tu-skip" id="tuSkip">跳過教學</button></div>
+    <div class="tu-page" id="tuPage"></div>
+    <div class="tu-nav">
+      <button type="button" class="ghost tu-prev" id="tuPrev">← 上一頁</button>
+      <div class="tu-dots" id="tuDots"></div>
+      <button type="button" class="tu-next" id="tuNext">下一頁 →</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="battleModal">
+  <div class="battle panel" id="battleBox">
+    <div class="b-head">
+      <span class="pill" id="bKind">戰鬥</span>
+      <span class="sub" id="bRound">第 1 回合</span>
+      <button class="ghost b-set" id="bSettings" title="特效、音效設定">⚙️</button>
+    </div>
+    <div class="enemies" id="enemies"></div>
+
+    <div class="b-bottom">
+      <div class="me">
+        <div class="row"><span><span id="bAvatar">🧙</span> <span id="bName">你</span>的生命</span><span id="bHp"></span></div>
+        <div class="bar"><div id="bHpFill" style="background:linear-gradient(90deg,#f43f5e,var(--hp))"></div></div>
+        <div class="row"><span>MP（每回合 +<i id="bRegen"></i>）</span><span id="bMp"></span></div>
+        <div class="mp-pips" id="bMpPips"></div>
+        <div class="badges" id="bStatus"></div>
+      </div>
+      <div class="skills">
+        <div class="skill-row" id="skillRow"></div>
+        <div class="btns" style="justify-content:flex-start;margin-top:6px">
+          <button class="ghost" id="bPotion">🧪 喝藥水（不耗回合）</button>
+          <button class="ghost" id="bFlee">🏃 撤退</button>
+        </div>
+        <p class="hint" id="bHint">點怪物選擇目標，再按技能。</p>
+      </div>
+    </div>
+    <div class="b-log" id="bLog"></div>
+    <div class="battle-tip">💡 戰鬥中回報「有生產力的現實行動」，會免費發動一次必定暴擊的「現實之力」！</div>
+  </div>
+</div>
+
+<!-- ============ 升級三選一 ============ -->
+<div class="modal" id="upgModal">
+  <div class="panel up-box">
+    <h2 style="font-size:16px;color:var(--gold)">✨ 選擇一項強化</h2>
+    <p class="sub">三選一，選了就不能反悔。想一想你的打法！</p>
+    <div class="up-grid" id="upGrid"></div>
+  </div>
+</div>
+
+<!-- ============ 事件 / 商店 ============ -->
+<div class="modal" id="choiceModal">
+  <div class="card">
+    <div class="m-emoji" id="cIcon">❓</div>
+    <div class="m-name" id="cTitle"></div>
+    <p class="sub" id="cDesc" style="line-height:1.7"></p>
+    <div class="choice-list" id="cList"></div>
+  </div>
+</div>
+
+<!-- ============ 通關 ============ -->
+<div class="modal" id="winModal">
+  <div class="card boss win-card">
+    <div class="m-emoji">🏆</div>
+    <div class="m-name" id="winTitle">你穿越了星域！</div>
+    <p class="sub">拖延巨龍已被擊敗，這一輪冒險抵達真正的終點。</p>
+    <div class="win-stats" id="winStats"></div>
+    <div class="win-burger-box">
+      <div class="field-label" style="text-align:left">🍔 這趟冒險做出的漢堡<span class="sub">（冒險期間回報的現實行動，越厚代表花越久）</span></div>
+      <div class="win-burger-wrap"><div class="burger win-burger" id="winBurger"></div></div>
+      <div class="chips" id="winBurgerStats" style="justify-content:center;margin-top:8px"></div>
+    </div>
+    <div class="btns"><button id="againBtn">🎲 挑戰新的隨機星域</button></div>
+  </div>
+</div>
+
+<!-- ============ 自動模擬結果 ============ -->
+<div class="modal" id="simModal">
+  <div class="panel sim-box">
+    <h2 style="font-size:16px;color:var(--text)">🤖 自動模擬：AI 各玩 <span id="simN"></span> 局</h2>
+    <p class="sub">比較「會用技能、看敵人意圖的 AI」和「只會一直按攻擊的 AI」。也可以在終端機執行 <code>node sim.js 1000</code>。</p>
+    <div id="simResult" class="sim-result">模擬中……</div>
+    <div class="btns"><button id="simClose">關閉</button></div>
+  </div>
+</div>
+
+<!-- ============ 技能配置 ============ -->
+<div class="modal" id="loadoutModal">
+  <div class="panel lo-box">
+    <div class="rec-head">
+      <div>
+        <h2 style="font-size:17px;color:var(--text);margin:0">🎒 技能配置 <button class="link-btn" id="loInfo" type="button">📊 強化與稀有度</button></h2>
+        <p class="sub">最多帶 <b id="loSlots"></b> 個技能進戰鬥（基本攻擊不佔格子）。寶箱有機會開出「擴充背帶」，技能欄最多 5 格。</p>
+      </div>
+      <button class="ghost" id="loClose">✕ 關閉</button>
+    </div>
+    <div class="field-label">已裝備（點一下卸下）</div>
+    <div class="lo-slots" id="loSlotRow"></div>
+    <div class="field-label">技能庫（點一下裝備）<span class="sub" id="loCount"></span></div>
+    <div class="lo-grid" id="loGrid"></div>
+    <p class="hint" id="loHint"></p>
+  </div>
+</div>
+
+<!-- ============ 漢堡日曆 ============ -->
+<div class="modal" id="recModal">
+  <div class="panel rec-box">
+    <!-- 月曆：每一格是一個餐盤 -->
+    <div id="calView">
+      <div class="rec-head">
+        <div>
+          <h2 style="font-size:17px;color:var(--text);margin:0">📅 人生漢堡日曆</h2>
+          <p class="sub">每一天是一顆漢堡。點一個盤子，看那天的漢堡是怎麼疊起來的。</p>
+        </div>
+        <div class="rec-actions">
+          <button class="ghost" id="calPrev">◀</button>
+          <b class="cal-title" id="calTitle"></b>
+          <button class="ghost" id="calNext">▶</button>
+          <button class="ghost" id="calToday">今天</button>
+          <button class="ghost" id="recClose">✕ 關閉</button>
+        </div>
+      </div>
+      <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-foot"><span class="sub" id="calStats"></span><button class="ghost" id="demoRecBtn">🧪 放入示範紀錄</button></div>
+    </div>
+
+    <!-- 單日漢堡 -->
+    <div id="dayView" hidden>
+      <div class="rec-head">
+        <div>
+          <h2 style="font-size:17px;color:var(--text);margin:0">🍔 <span id="dayTitle"></span></h2>
+          <p class="sub">每一層越厚，代表花的時間越久・點任何一層看詳細內容</p>
+        </div>
+        <div class="rec-actions">
+          <button class="ghost" id="backCal">← 回到日曆</button>
+          <button class="ghost" id="dayPrev">◀ 前一天</button>
+          <button class="ghost" id="dayNext">後一天 ▶</button>
+          <button class="ghost" id="sortBtn">排序：依時間 ⏱️</button>
+        </div>
+      </div>
+      <div class="rec-body">
+        <div class="burger-wrap" id="burgerWrap"><div class="burger" id="burger"></div></div>
+        <div class="rec-side">
+          <div class="rec-stats" id="recStats"></div>
+          <div class="field-label">食材圖鑑</div>
+          <div class="legend-list" id="recLegend"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slice-layer" id="sliceLayer">
+      <div class="slice-wrap" id="sliceWrap"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 好友 ============ -->
+<div class="modal" id="friendsModal">
+  <div class="panel fr-box">
+    <div class="rec-head">
+      <div>
+        <h2 style="font-size:17px;color:var(--text);margin:0">👥 好友排行</h2>
+        <p class="sub" id="frNote">雙方都同意才會成為好友，只有好友看得到彼此的進度。</p>
+      </div>
+      <div class="rec-actions"><button class="ghost" id="frRefresh">🔄 重新整理</button><button class="ghost" id="frClose">✕ 關閉</button></div>
+    </div>
+    <form class="fr-add" id="frAdd">
+      <input type="text" id="frUser" maxlength="21" autocomplete="off" placeholder="輸入好友的帳號，例如 siesta_01" />
+      <button type="submit">➕ 送出邀請</button>
+    </form>
+    <p class="hint" id="frMsg"></p>
+    <div id="frPending"></div>
+    <div class="fr-table-wrap"><table class="fr-table" id="frTable"></table></div>
+  </div>
+</div>
+
+<!-- ============ 登入 / 註冊 / 忘記密碼 / 申訴 / 編輯角色 ============ -->
+<div class="modal" id="accountModal">
+  <div class="panel ac-box">
+    <h2 class="ac-title" id="acTitle">🚀 日常星航</h2>
+    <p class="sub" style="text-align:center" id="acSubtitle"><b class="en">Daily Voyage</b>・把每一天疊成一顆漢堡</p>
+    <div class="ac-tabs" id="acTabs"><button type="button" data-tab="login" class="on">登入</button><button type="button" data-tab="register">建立帳號</button></div>
+    <form id="acForm" autocomplete="on" novalidate>
+      <!-- 帳號密碼：登入、註冊 -->
+      <div id="acCred">
+        <label class="ac-label" for="acUser">帳號<span class="sub" id="acUserHint">（3～20 個英文小寫、數字或底線）</span></label>
+        <input type="text" id="acUser" maxlength="20" autocomplete="username" placeholder="例如 siesta_01" />
+        <label class="ac-label" for="acPassword">密碼<span class="sub">（至少 6 個字）</span></label>
+        <input type="password" id="acPassword" maxlength="100" autocomplete="current-password" placeholder="••••••" />
+      </div>
+      <!-- 電子郵件：註冊、編輯角色 -->
+      <div id="acEmailRow" hidden>
+        <label class="ac-label" for="acEmail">電子郵件<span class="sub" id="acEmailHint">（忘記密碼時會寄到這裡，不會公開）</span></label>
+        <input type="text" id="acEmail" maxlength="200" autocomplete="email" inputmode="email" placeholder="you@example.com" />
+      </div>
+      <!-- 角色：註冊、編輯角色 -->
+      <div id="acCreate" hidden>
+        <label class="ac-label" for="acNick">角色名稱</label>
+        <input type="text" id="acNick" maxlength="12" placeholder="冒險時顯示的名字" />
+        <label class="ac-label">性別</label>
+        <div class="ac-gender" id="acGenderRow">
+          <label><input type="radio" name="acGender" value="male" /> 男</label>
+          <label><input type="radio" name="acGender" value="female" /> 女</label>
+          <label><input type="radio" name="acGender" value="private" checked /> 不願透露</label>
+          <label><input type="radio" name="acGender" value="other" /> 其他性別</label>
+        </div>
+        <div id="acGenderTextRow" hidden>
+          <input type="text" id="acGenderText" maxlength="12" placeholder="想怎麼稱呼自己？（選填）" />
+        </div>
+        <label class="ac-label">選擇角色外觀<span class="sub">（跟性別無關，想選哪個都可以）</span></label>
+        <div class="ac-avatars" id="acAvatars"></div>
+        <!-- 大頭貼照片（只在「✏️ 角色」出現） -->
+        <div class="ac-photo" id="acPhotoRow" hidden>
+          <div class="ac-photo-prev" id="acPhotoPrev">🧙</div>
+          <div class="ac-photo-body">
+            <div class="ac-photo-btns">
+              <button type="button" class="ghost" id="acPhotoBtn">📷 上傳自己的照片</button>
+              <button type="button" class="link" id="acPhotoDel" hidden>移除照片，改回角色外觀</button>
+            </div>
+            <div class="sub" id="acPhotoHint">會自動裁成正方形、縮小到 160×160。有照片時會用照片當大頭貼；只有你和好友看得到。</div>
+          </div>
+          <input type="file" id="acPhotoFile" accept="image/jpeg,image/png,image/webp,image/gif,image/*" hidden />
+        </div>
+        <p class="sub" id="acPhotoLater" hidden>📷 註冊完成後，可以在「✏️ 角色」上傳自己的照片當大頭貼。</p>
+      </div>
+      <!-- 忘記密碼 -->
+      <div class="ac-consent" id="acConsent" hidden>
+        <label class="ac-check"><input type="checkbox" id="acAgree" /> <span>我已閱讀並同意<a href="legal.html#terms" target="_blank" rel="noopener">服務條款</a>和<a href="legal.html#privacy" target="_blank" rel="noopener">隱私權政策</a></span></label>
+        <label class="ac-check"><input type="checkbox" id="acGuardian" /> <span>我已滿 18 歲；或未滿 18 歲，但已經取得家長／法定代理人的同意</span></label>
+      </div>
+
+      <div id="acForgot" hidden>
+        <p class="ac-explain">輸入你的<b>帳號</b>或<b>註冊時的電子郵件</b>，我們會寄一封信給你，裡面有你的帳號名稱，以及重設密碼的連結（30 分鐘內有效）。</p>
+        <label class="ac-label" for="acIdent">帳號或電子郵件</label>
+        <input type="text" id="acIdent" maxlength="200" autocomplete="username" placeholder="siesta_01 或 you@example.com" />
+      </div>
+      <!-- 設定新密碼（從信裡的連結進來） -->
+      <div id="acReset" hidden>
+        <p class="ac-explain">請設定新的密碼。設定完成後，其他裝置上的登入都會被登出。</p>
+        <label class="ac-label" for="acNewPw">新密碼<span class="sub">（至少 6 個字）</span></label>
+        <input type="password" id="acNewPw" maxlength="100" autocomplete="new-password" />
+        <label class="ac-label" for="acNewPw2">再輸入一次</label>
+        <input type="password" id="acNewPw2" maxlength="100" autocomplete="new-password" />
+      </div>
+      <!-- 帳號申訴 -->
+      <div id="acAppeal" hidden>
+        <p class="ac-explain">連信箱都進不去、帳號被別人登入，或遇到其他帳號問題，都可以在這裡申訴。我們會用你留下的信箱回覆。</p>
+        <label class="ac-label" for="apUser">你的帳號<span class="sub">（記得的話）</span></label>
+        <input type="text" id="apUser" maxlength="20" placeholder="例如 siesta_01" />
+        <label class="ac-label" for="apEmail">聯絡用電子郵件<span class="sub">（必填）</span></label>
+        <input type="text" id="apEmail" maxlength="200" inputmode="email" placeholder="you@example.com" />
+        <label class="ac-label" for="apMsg">發生了什麼事？<span class="sub">（至少 10 個字，越詳細越好）</span></label>
+        <textarea id="apMsg" maxlength="1000" rows="4" placeholder="例如：我忘記密碼，而且註冊時的信箱已經不能用了。我記得角色名稱是……"></textarea>
+      </div>
+
+      <p class="ac-error" id="acError"></p>
+      <p class="ac-ok" id="acOk"></p>
+      <button type="submit" id="acSubmit" class="ac-submit">登入</button>
+      <div class="ac-links" id="acLinks">
+        <button type="button" class="link" data-go="forgot">忘記帳號或密碼？</button>
+        <span>・</span>
+        <button type="button" class="link" data-go="appeal">📮 帳號申訴</button>
+      </div>
+      <div class="ac-links" id="acBack" hidden><button type="button" class="link" data-go="login">← 回到登入</button></div>
+      <div class="ac-security" id="acSecurity" hidden>
+        <div class="ac-sec-title">🔒 帳號安全</div>
+        <p class="ac-explain">在別人的電腦登入過，或覺得帳號怪怪的？可以一次登出所有裝置（這台會保持登入）。<br>⏱️ Cloudflare 的資料同步需要時間，其他裝置最久大約 <b>1 分鐘</b>內會被登出。</p>
+        <button type="button" class="ghost danger" id="acLogoutAll">🚪 登出所有裝置</button>
+      </div>
+      <div class="ac-security" id="acData" hidden>
+        <div class="ac-sec-title">🗂️ 我的資料</div>
+        <p class="ac-explain">你可以隨時下載自己的全部資料，或刪除帳號。詳見<a href="legal.html#privacy" target="_blank" rel="noopener">隱私權政策</a>。</p>
+        <div class="ac-data-btns">
+          <button type="button" class="ghost" id="acExport">⬇️ 下載我的資料</button>
+          <button type="button" class="ghost" id="acClearLocal">🧹 清除這台裝置上的資料</button>
+        </div>
+        <details class="ac-danger" id="acDeleteBox">
+          <summary>⚠️ 刪除帳號</summary>
+          <p class="ac-explain">會<b>永久刪除</b>帳號、回報紀錄、遊戲存檔、照片和好友關係，<b>沒辦法復原</b>。建議先按上面的「下載我的資料」備份。</p>
+          <label class="ac-label" for="acDelPw">輸入密碼確認</label>
+          <input type="password" id="acDelPw" maxlength="100" autocomplete="current-password" />
+          <button type="button" class="ghost danger" id="acDelete">永久刪除我的帳號</button>
+        </details>
+      </div>
+      <div class="ac-foot">
+        <button type="button" class="ghost" id="acGuest">先不登入，訪客試玩</button>
+        <button type="button" class="ghost" id="acCancel" hidden>取消</button>
+      </div>
+      <p class="ac-mode" id="acModeNote"></p>
+      <p class="ac-legal" id="acLegal">訪客的資料只存在這台裝置。使用本服務即表示同意<a href="legal.html#terms" target="_blank" rel="noopener">服務條款</a>和<a href="legal.html#privacy" target="_blank" rel="noopener">隱私權政策</a>・<a href="legal.html#cookies" target="_blank" rel="noopener">Cookie 政策</a></p>
+    </form>
+  </div>
+</div>
+
+<!-- 遊戲規則：logic/ 裡的 8 個模組 → logic.js 組成 window.Game -->
+<script src="logic/core.js"></script>
+<script src="logic/map.js"></script>
+<script src="logic/monsters.js"></script>
+<script src="logic/skills.js"></script>
+<script src="logic/game.js"></script>
+<script src="logic/combat.js"></script>
+<script src="logic/report.js"></script>
+<script src="logic/ai.js"></script>
+<script src="logic/eggs.js"></script>
+<script src="logic.js"></script>
+<!-- 音效（即時合成）→ 特效與設定 → 畫面 -->
+<script src="sfx.js"></script>
+<script src="fx.js"></script>
+<script src="account.js"></script>
+<script src="main.js"></script>
+<script src="egg-ui.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

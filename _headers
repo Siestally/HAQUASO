@@ -1,0 +1,13 @@
+# =====================================================================
+# 日常星航｜Cloudflare Pages 安全標頭（這個檔案要放在 GitHub 倉庫的最外層）
+# Content-Security-Policy（CSP）：瀏覽器只會執行「我們網站自己的」程式檔。
+#   就算哪天有人想辦法把 <script> 塞進頁面（XSS），瀏覽器也會拒絕執行。
+#   img-src 允許 data: 和 blob:，是給大頭貼照片用的（本機帳號的照片、上傳前的預覽）。
+# 如果之後要用外部的字型、圖片或程式（例如 Google Fonts），要把網址加到對應的欄位。
+# =====================================================================
+/prototype/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
