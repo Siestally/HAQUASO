@@ -82,6 +82,8 @@ const AI_SK = { bash: 6, smite: 5.5, fireball: 5, chain: 5, quake: 5.2, heal: 5,
   combo: 4.2, execute: 4, rage: 4, shield: 4, familiar: 3.8, assassinate: 3.8, fortress: 3.6, evade: 3.6, focus: 3.5, sunder: 3.4,
   toxic: 3.4, regen: 3.2, pierce: 3.2, venom: 3.1, whirlwind: 3, parry: 3, weaken: 3, cleanse: 2.6, meditate: 2.5, burnlife: 2,
   phantom: 5.6, starsigil: 5.6, frostbreath: 6.3, rend: 5.8, enchant: 4.5, thousand: 7, dragonfire: 7.2, genesis: 6.6,
+  sparks: 4.6, lavaburst: 4.6, icicle: 3.6, permafrost: 7, detonate: 3.8, plague: 5.4, shadowstrike: 3.4, shadowdance: 6.8, // 第一批擴充
+  shieldbash: 4, sanctuary: 5.6, stardust: 3.4, starfall: 4.6,
   umbra: 8, oath: 6 };
 const AI_RELIC = { sticker: 5, charm: 4, coffee: 4, pomodoro: 3.5, bento: 3.5, todo: 3, cutter: 3, candle: 3, pocketmirror: 2.5, icepack: 2.5, handwarmer: 2.5, lemon: 2, headphones: 2 }; // AI 心中的遺物價值（跟數值強化比較）
 const AI_UPG = { atk: 5, hp: 4, leech: 3.2, crit: 3, fire: 2.8, cdr: 3, mpregen: 2.5, critdmg: 2, shield: 2, stun: 2.2, poison: 2, res: 1.8, mp: 1.4 };

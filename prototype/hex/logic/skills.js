@@ -33,7 +33,7 @@ const RARITY = [
   { id: 6, name: "星源", en: "Origin",       color: "#fff3c4" }, // 最高稀有度：保留給彩蛋，目前不會掉落
 ];
 
-// ---------------- 技能（38 種 + 2 種星源 + 基本攻擊） ----------------
+// ---------------- 技能（50 種 + 2 種星源 + 基本攻擊） ----------------
 // target: enemy = 單體（會被嘲諷擋住）；any = 單體（無視嘲諷）；all = 全體；self = 自己
 // rarity: 見上面的 RARITY；once = 每場戰鬥限用一次（冷卻設成 99）
 // use(S, t, log)：技能效果；ai(c, t)：給自動模擬用的評分
@@ -178,6 +178,57 @@ const SKILLS = {
     use: (S, t, log) => { const p = S.p; log.push("🌌 創星魔典展開，星辰在你身邊重新誕生！"); p.poison = 0; p.weak = 0; p.vuln = 0; DV.healPlayer(S, Math.round(p.maxHp * 0.4), log); DV.gainShield(S, Math.round(shieldAmt(S) * 2), log); DV.aoe(S, 0.8 * p.fireMul, log); },
     ai: (c) => c.healVal(Math.round(c.p.maxHp * 0.4)) + c.shieldVal(Math.round(shieldAmt(c.S) * 2)) + c.aoeVal(0.8 * c.p.fireMul) + c.p.poison * 2 },
 
+  // —— 第一批擴充（2026-12）：每個流派 2 種，補齊各流派缺的稀有度 ——
+  sparks: { name: "火花連射", emoji: "🎆", mp: 3, cd: 2, target: "all", rarity: 2, desc: "連射 3 顆火花，各自飛向隨機敵人：每顆 0.45 倍傷害（吃法術強化，不會被閃開）。",
+    use: (S, t, log) => { log.push("🎆 火花連射！"); for (let i = 0; i < 3; i++) { const al = DV.alive(S.battle); if (!al.length) break; DV.dealTo(S, al[Math.floor(DV.R(S) * al.length)], baseAtk(S) * 0.45 * S.p.fireMul, log, { aoe: true }); } },
+    ai: (c) => (c.al.length ? c.al.reduce((a, e) => a + c.dmgVal(e, (1.35 * c.p.fireMul) / c.al.length, { aoe: true }), 0) : 0) },
+  lavaburst: { name: "熔岩爆裂", emoji: "♨️", mp: 5, cd: 3, target: "enemy", rarity: 3, desc: "單體 1.8 倍傷害；擊倒目標時熔岩炸開，對其他敵人造成 0.6 倍傷害。",
+    use: (S, t, log) => {
+      log.push(`♨️ 熔岩在 ${t.emoji}${t.name} 腳下爆開！`); DV.dealTo(S, t, baseAtk(S) * 1.8, log);
+      if (!t.alive) { const rest = DV.alive(S.battle); if (rest.length) { log.push("  ♨️ 熔岩濺向四周！"); rest.forEach((e) => DV.dealTo(S, e, baseAtk(S) * 0.6 * S.p.fireMul, log, { aoe: true })); } }
+    },
+    ai: (c, t) => c.dmgVal(t, 1.8) + (t.hp <= c.A * 1.8 ? (c.al.length - 1) * c.A * 0.6 * 0.8 : 0) },
+  icicle: { name: "冰錐", emoji: "🔹", mp: 2, cd: 1, target: "enemy", rarity: 1, desc: "單體 1.1 倍傷害；目標暈眩中時變成 2 倍（2.2 倍）。",
+    use: (S, t, log) => { const st = t.stun > 0; log.push(`🔹 冰錐射向 ${t.emoji}${t.name}${st ? "（趁它凍住，碎裂！）" : ""}`); DV.dealTo(S, t, baseAtk(S) * (st ? 2.2 : 1.1), log); },
+    ai: (c, t) => c.dmgVal(t, t.stun > 0 ? 2.2 : 1.1) },
+  permafrost: { name: "永凍領域", emoji: "🏔️", mp: 10, cd: 6, target: "all", rarity: 5, tags: ["stun"], desc: "讓整個戰場進入永凍：全體 1.0 倍傷害，每隻 60% 凍結（暈眩 1 回合），被凍住的敵人易傷 2 回合。",
+    use: (S, t, log) => {
+      log.push("🏔️ 永凍領域展開，戰場瞬間結冰！"); DV.aoe(S, 1.0 * S.p.fireMul, log);
+      DV.alive(S.battle).forEach((e) => { DV.tryStun(S, e, 0.6, log); if (e.alive && e.stun > 0) e.vuln = Math.max(e.vuln || 0, 2); });
+    },
+    ai: (c) => c.aoeVal(1.0 * c.p.fireMul) + c.al.reduce((a, e) => a + c.stunVal(e, 0.6) + (e.vuln ? 0 : Math.min(e.hp, c.A) * 0.15), 0) },
+  detonate: { name: "毒爆", emoji: "🧨", mp: 4, cd: 3, target: "any", rarity: 3, desc: "引爆目標身上的所有中毒：0.5 倍傷害，加上每層中毒 2.5 點（無視護盾），然後中毒清空。",
+    use: (S, t, log) => { const n = t.poison || 0; log.push(`🧨 ${t.emoji}${t.name} 體內的毒素被引爆了！（${n} 層）`); t.poison = 0; DV.dealTo(S, t, baseAtk(S) * 0.5 + n * 2.5, log, { pierce: true }); },
+    ai: (c, t) => c.dmgVal(t, 0.5, { pierce: true }) + (t.poison || 0) * 2.5 - Math.min(t.hp, (t.poison || 0) * 1.5) * 0.55 },
+  plague: { name: "瘟疫孢子", emoji: "🍄", mp: 6, cd: 4, target: "all", rarity: 4, desc: "灑出瘟疫孢子：全體中毒 +5，並虛弱 2 回合（造成的傷害 -30%）。閃避、反彈都擋不住。",
+    use: (S, t, log) => { log.push("🍄 瘟疫孢子飄滿戰場！"); DV.alive(S.battle).forEach((e) => { e.poison += 5; e.weak = Math.max(e.weak || 0, 2); }); log.push("  全體中毒 +5、虛弱 2 回合"); },
+    ai: (c) => c.al.reduce((a, e) => a + Math.min(e.hp, 12) * 0.55 + (e.weak ? 0 : c.inc(e) * 0.3 * 1.5), 0) },
+  shadowstrike: { name: "影襲", emoji: "🌘", mp: 2, cd: 1, target: "enemy", rarity: 1, desc: "從影子裡出手：單體 1.1 倍傷害，暴擊率 +35%。",
+    use: (S, t, log) => { log.push(`🌘 你從影子裡襲向 ${t.emoji}${t.name}`); DV.dealTo(S, t, baseAtk(S) * 1.1, log, { critBonus: 0.35 }); },
+    ai: (c, t) => c.dmgVal(t, 1.1, { critBonus: 0.35 }) },
+  shadowdance: { name: "千影亂舞", emoji: "🌒", mp: 9, cd: 6, target: "all", rarity: 5, desc: "分出無數影子亂舞：7 段攻擊各自打向隨機敵人（每段 0.5 倍、暴擊率 +20%、不會被閃開）；每擊倒一隻回復 1 MP。",
+    use: (S, t, log) => {
+      log.push("🌒 影子分裂成無數個你——千影亂舞！");
+      for (let i = 0; i < 7; i++) {
+        const al = DV.alive(S.battle); if (!al.length) break;
+        const e = al[Math.floor(DV.R(S) * al.length)]; DV.dealTo(S, e, baseAtk(S) * 0.5, log, { aoe: true, critBonus: 0.2 });
+        if (!e.alive) { S.p.mp = Math.min(S.p.maxMp, S.p.mp + 1); log.push("  🌒 擊倒！MP +1"); }
+      }
+    },
+    ai: (c) => (c.al.length ? c.al.reduce((a, e) => a + c.dmgVal(e, 3.5 / c.al.length, { aoe: true, critBonus: 0.2 }), 0) : 0) },
+  shieldbash: { name: "盾擊", emoji: "🔰", mp: 3, cd: 2, target: "enemy", rarity: 2, desc: "舉盾撞過去：獲得護盾值的護盾，並造成 0.5 倍攻擊力＋0.6 倍護盾值的傷害。",
+    use: (S, t, log) => { const sh = shieldAmt(S); DV.gainShield(S, sh, log); log.push(`🔰 你舉盾撞向 ${t.emoji}${t.name}`); DV.dealTo(S, t, baseAtk(S) * 0.5 + sh * 0.6, log); },
+    ai: (c, t) => c.shieldVal(shieldAmt(c.S)) + c.dmgVal(t, 0.5 + (0.6 * shieldAmt(c.S)) / Math.max(1, c.A)) },
+  sanctuary: { name: "聖域結界", emoji: "⛪", mp: 6, cd: 4, target: "self", rarity: 4, desc: "張開聖域：獲得 2.5 倍護盾值的護盾，解除中毒、虛弱、易傷，並回復 15% 最大生命。",
+    use: (S, t, log) => { const p = S.p; log.push("⛪ 聖域結界籠罩了你！"); p.poison = 0; p.weak = 0; p.vuln = 0; DV.gainShield(S, Math.round(shieldAmt(S) * 2.5), log); DV.healPlayer(S, Math.round(p.maxHp * 0.15), log); },
+    ai: (c) => c.shieldVal(Math.round(shieldAmt(c.S) * 2.5)) + c.healVal(Math.round(c.p.maxHp * 0.15)) + c.p.poison * 2 + (c.p.weak ? c.A * 0.6 : 0) },
+  stardust: { name: "星塵彈", emoji: "🔆", mp: 2, cd: 2, target: "enemy", rarity: 2, desc: "單體 1.0 倍傷害，打中後收集星塵回復 2 MP（等於不花 MP）。",
+    use: (S, t, log) => { log.push(`🔆 星塵彈飛向 ${t.emoji}${t.name}`); DV.dealTo(S, t, baseAtk(S), log); S.p.mp = Math.min(S.p.maxMp, S.p.mp + 2); log.push("  🔆 收集星塵，MP +2"); },
+    ai: (c, t) => c.dmgVal(t, 1) + (c.p.mp <= 4 ? 3 : 1) },
+  starfall: { name: "流星召喚", emoji: "🎇", mp: 7, cd: 5, target: "all", rarity: 3, desc: "召來流星雨：全體 0.6 倍傷害，並讓星靈陪你戰鬥 2 回合（每回合結束時 0.6 倍傷害；已經有星靈就延長）。",
+    use: (S, t, log) => { log.push("🎇 流星雨劃過戰場！"); DV.aoe(S, 0.6 * S.p.fireMul, log); S.p.familiar = Math.max(S.p.familiar || 0, 2); log.push("  🌟 星靈跟著流星來了（2 回合）"); },
+    ai: (c) => c.aoeVal(0.6 * c.p.fireMul) + (c.p.familiar >= 2 ? 0 : c.A * 0.6 * Math.min(2, c.turnsLeft)) },
+
   // —— 星源（彩蛋，三選一不會出現；解鎖後每一輪都會帶著，見 logic/eggs.js） ——
   // 我即是暗影：在禁書庫打倒「怠惰」時甦醒。平常要累積 3 格暗影值（每打贏一場 +1）才能用
   umbra: { name: "我即是暗影", emoji: "🌑", mp: 6, cd: 99, once: true, target: "all", rarity: 6, origin: true,
@@ -221,22 +272,22 @@ const shieldAmt = (S) => S.p.shieldPow + Math.floor(S.p.maxHp / 20);
 // 加成的實際效果寫在 logic/combat.js（搜尋 schoolTier）
 const SCHOOLS = [
   { id: "fire",   name: "烈焰", emoji: "🔥", color: "#fb923c",
-    skills: ["fireball", "meteor", "whirlwind", "chain", "starsigil", "dragonfire"],
+    skills: ["fireball", "meteor", "whirlwind", "chain", "starsigil", "dragonfire", "sparks", "lavaburst"],
     tiers: ["烈焰技能傷害 +20%", "烈焰技能傷害 +40%，命中的敵人灼燒 +1"] },
   { id: "frost",  name: "寒霜", emoji: "❄️", color: "#7dd3fc",
-    skills: ["bash", "smite", "freeze", "quake", "timestop", "frostbreath"],
+    skills: ["bash", "smite", "freeze", "quake", "timestop", "frostbreath", "icicle", "permafrost"],
     tiers: ["暈眩機率 +20%", "暈眩機率 +20%，被暈住的敵人凍傷 2 回合（受到傷害 +30%）"] },
   { id: "venom",  name: "劇毒", emoji: "🐍", color: "#86efac",
-    skills: ["venom", "toxic", "sunder", "weaken", "drain", "burnlife"],
+    skills: ["venom", "toxic", "sunder", "weaken", "drain", "burnlife", "detonate", "plague"],
     tiers: ["敵人毒發傷害 +50%", "敵人毒發傷害 +50%，中毒的敵人受到傷害 +20%"] },
   { id: "shadow", name: "暗影", emoji: "🗡️", color: "#c4b5fd",
-    skills: ["pierce", "execute", "combo", "assassinate", "focus", "evade", "rend"],
+    skills: ["pierce", "execute", "combo", "assassinate", "focus", "evade", "rend", "shadowstrike", "shadowdance"],
     tiers: ["暴擊率 +10%", "暴擊率 +10%、暴擊傷害 +40%，擊倒敵人回復 2 MP"] },
   { id: "guard",  name: "守護", emoji: "🛡️", color: "#fde68a",
-    skills: ["shield", "fortress", "parry", "cleanse", "heal", "regen", "genesis"],
+    skills: ["shield", "fortress", "parry", "cleanse", "heal", "regen", "genesis", "shieldbash", "sanctuary"],
     tiers: ["護盾 +30%", "護盾 +30%，每回合開始回復 4% 最大生命"] },
   { id: "star",   name: "星輝", emoji: "✨", color: "#f9a8d4",
-    skills: ["meditate", "rage", "familiar", "enchant", "phantom", "thousand"],
+    skills: ["meditate", "rage", "familiar", "enchant", "phantom", "thousand", "stardust", "starfall"],
     tiers: ["每回合 MP 回復 +1", "每回合 MP 回復 +1，所有傷害 +15%"] },
 ];
 const SCHOOL = Object.fromEntries(SCHOOLS.map((x) => [x.id, x]));

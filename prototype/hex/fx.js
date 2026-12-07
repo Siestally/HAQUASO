@@ -668,6 +668,73 @@
       for (let i = 0; i < (hi() ? 30 : 8); i++) { const a = rnd(0, TAU), d = rnd(200, 360); projectile(x + Math.cos(a) * d, y + Math.sin(a) * d, x, y, { delay: 200 + i * 18, dur: 600, size: 3, color: "#fde68a", trail: false }); }
       later(() => { if (!vis()) return; flash("#ffffff", 0.45, 320); ring(x, y, { r1: 260, w: 10, color: "#fde68a", dur: 700 }); pillar(c.me.x, c.me.y, { color: "#bbf7d0", w: 60, top: b.top }); shake(10, 400); }, 950);
     } },
+
+    // —— 第一批擴充 ——
+    sparks: { impact: 260, stagger: 110, lead: 200, end: 700, sound: [[0, "fire"]], color: C.fire, run: (c) => {
+      burst(c.me.x, c.me.y - 10, { n: hi() ? 10 : 4, palette: FIRE, speed: [40, 140], life: 400, size: [2, 4], shape: "soft" });
+    }, perHit: (c, ev, i, p) => {
+      projectile(c.me.x + 10, c.me.y - 14, p.x, p.y, { dur: 200, size: 6, color: "#ffb347", arc: rnd(-50, 60), trailColor: FIRE });
+      later(() => { if (vis()) burst(p.x, p.y, { n: hi() ? 8 : 3, palette: FIRE, speed: [60, 200], life: 380, size: [2, 4], shape: "spark", drag: 3 }); }, 200);
+    } },
+    lavaburst: { impact: 300, end: 760, sound: [[0, "magic"], [280, "boom"]], color: "#f97316", run: (c) => {
+      magicCircle(c.t.x, c.t.y + 32, { r: 40, color: "#f97316", color2: "#fde68a", flat: 0.35, dur: 600, layers: 1, star: 5, streaks: false });
+      later(() => { if (!vis()) return; ring(c.t.x, c.t.y, { r1: 90, w: 7, color: "#fb923c" }); burst(c.t.x, c.t.y + 20, { n: hi() ? 22 : 7, palette: FIRE, angle: -Math.PI / 2, spread: 1.6, speed: [120, 320], gravity: 600, life: 700, size: [3, 7], shape: "soft", grow: 0.8 }); shake(8, 280); }, 290);
+    } },
+    icicle: { impact: 150, end: 420, sound: "ice", color: C.ice, run: (c) => {
+      const dx = c.t.x - c.me.x, dy = c.t.y - c.me.y, l = Math.hypot(dx, dy) || 1;
+      lineFx(c.me.x, c.me.y, c.t.x + (dx / l) * 20, c.t.y + (dy / l) * 20, { w: 5, color: "#bae6fd", dur: 260, grow: 0.45 });
+      burst(c.t.x, c.t.y, { n: hi() ? 12 : 4, color: ICE.slice(0, 3), speed: [80, 220], drag: 3, life: 500, size: [2, 5], shape: "shard", delay: 140 });
+    } },
+    permafrost: { impact: 620, stagger: 50, end: 1300, sound: [[0, "epic"], [0, "ice"], [600, "ice"]], color: C.ice, run: (c) => {
+      const b = box(), x = b.left + b.width / 2, y = c.center.y + 40;
+      magicCircle(x, y, { r: Math.max(120, b.width * 0.36), color: "#7dd3fc", color2: "#ffffff", flat: 0.32, dur: 1300, layers: 3, runes: 30, spin: 0.5 });
+      emitter({ dur: 900, rate: hi() ? 2 : 0.6, spawn: () => particle(rnd(b.left, b.right), b.top + rnd(0, 30), { angle: Math.PI / 2, spread: 0.3, speed: [60, 140], life: 1200, size: [1.5, 3], color: ["#ffffff", "#e0f2fe"], shape: "dot", fadeIn: true }) });
+      later(() => { if (!vis()) return; flash("#e0f2fe", 0.35, 300); shake(10, 380);
+        c.all.forEach((e) => { ring(e.x, e.y, { r1: 70, w: 5, color: "#bae6fd" }); burst(e.x, e.y, { n: hi() ? 16 : 5, color: ICE.slice(0, 3), speed: [80, 260], drag: 3, life: 700, size: [3, 6], shape: "shard" }); }); }, 600);
+    } },
+    detonate: { impact: 330, end: 800, sound: [[0, "poison"], [310, "boom"]], color: C.poison, run: (c) => {
+      add({ dur: 320, draw(cc, p) { const r = 70 * (1 - ease(p)); cc.globalCompositeOperation = "lighter"; cc.globalAlpha = 0.4 + 0.6 * p; cc.strokeStyle = "#a3e635"; cc.lineWidth = 3; cc.beginPath(); cc.arc(c.t.x, c.t.y, Math.max(2, r), 0, TAU); cc.stroke(); } });
+      later(() => { if (!vis()) return; ring(c.t.x, c.t.y, { r1: 110, w: 8, color: "#bef264" });
+        burst(c.t.x, c.t.y, { n: hi() ? 26 : 8, palette: ["#ecfccb", "#a3e635", "#65a30d", "#1a2e05"], speed: [90, 330], life: 750, size: [4, 9], shape: "soft", grow: 1, drag: 1.5 }); flash("#d9f99d", 0.18, 200); shake(9, 300); }, 320);
+    } },
+    plague: { impact: 340, stagger: 40, end: 1000, sound: [[0, "poison"], [200, "magic"]], color: "#a3e635", run: (c) => {
+      c.all.forEach((e) => emitter({ dur: 800, rate: hi() ? 0.9 : 0.3, spawn: () => particle(e.x + rnd(-36, 36), e.y + rnd(-20, 30), { angle: -Math.PI / 2, spread: 1.2, speed: [10, 45], life: 1000, size: [6, 14], palette: ["#d9f99d", "#a78bfa", "#4d7c0f"], shape: "soft", grow: 1, normal: true, alpha: 0.55 }) }));
+      c.all.forEach((e) => burst(e.x, e.y - 10, { n: hi() ? 6 : 2, color: "#c4b5fd", angle: Math.PI / 2, spread: 0.6, speed: [30, 70], life: 700, size: [2, 3], shape: "streak", delay: 320 }));
+    } },
+    shadowstrike: { impact: 180, end: 450, sound: "dodge", color: "#a78bfa", run: (c) => {
+      burst(c.me.x, c.me.y, { n: hi() ? 12 : 4, color: ["#4c1d95", "#1e1033"], speed: [30, 100], life: 420, size: [3, 6], shape: "soft", normal: true });
+      slash(c.t.x, c.t.y, { r: 80, w: 18, angle: rnd(-2.6, -2), dir: -1, color: "#8b5cf6", core: "#ede9fe", delay: 120 });
+      later(() => snd("slash", { pan: pan(c.t.x) }), 120);
+    } },
+    shadowdance: { impact: 360, stagger: 95, end: 1200, sound: [[0, "epic"], [0, "dodge"]], color: "#8b5cf6", run: (c) => {
+      add({ dur: 1100, draw(cc, p) { cc.globalAlpha = 0.4 * Math.sin(Math.PI * Math.min(1, p * 1.2)); cc.fillStyle = "#0b0616"; cc.fillRect(0, 0, W, H); } });
+      for (let i = 0; i < (hi() ? 5 : 2); i++) burst(c.me.x + rnd(-40, 40), c.me.y + rnd(-20, 20), { n: 6, color: ["#4c1d95", "#1e1033"], speed: [20, 80], life: 500, size: [4, 8], shape: "soft", normal: true, delay: i * 50 });
+    }, perHit: (c, ev, i, p) => {
+      slash(p.x, p.y, { r: rnd(66, 90), w: 15, angle: rnd(0, TAU), dir: Math.random() < 0.5 ? 1 : -1, color: i % 2 ? "#8b5cf6" : "#c4b5fd", core: "#f5f3ff", dur: 300, ghost: false });
+      snd("slash", { pan: pan(p.x) });
+    } },
+    shieldbash: { impact: 230, end: 600, sound: [[0, "shield"], [220, "heavy"]], color: C.gold, run: (c) => {
+      hexShield(c.me.x, c.me.y, { r: 38, color: C.gold, dur: 500 });
+      lineFx(c.me.x, c.me.y, c.t.x, c.t.y, { w: 10, color: "#fde68a", dur: 300, grow: 0.5, delay: 120 });
+      later(() => { if (!vis()) return; ring(c.t.x, c.t.y, { r1: 60, w: 6, color: C.gold }); burst(c.t.x, c.t.y, { n: hi() ? 12 : 4, color: ["#fde68a", "#ffffff"], speed: [80, 240], life: 420, size: [1.5, 3], shape: "spark", drag: 3 }); shake(6, 220); }, 220);
+    } },
+    sanctuary: { impact: 320, end: 1000, sound: [[0, "holy"], [250, "shield"]], color: C.gold, run: (c) => {
+      magicCircle(c.me.x, c.me.y + 20, { r: 62, color: "#fde68a", color2: "#ffffff", flat: 0.35, dur: 1000, layers: 2, star: 6 });
+      pillar(c.me.x, c.me.y, { color: "#fffbeb", w: 56, top: box().top, delay: 150, dur: 700 });
+      hexShield(c.me.x, c.me.y, { r: 58, color: C.gold, dur: 900, delay: 250 });
+      burst(c.me.x, c.me.y + 20, { n: hi() ? 14 : 5, color: ["#4ade80", "#fde68a"], angle: -Math.PI / 2, spread: 1.2, speed: [30, 90], life: 900, size: [4, 6], shape: "plus", delay: 300 });
+    } },
+    stardust: { impact: 280, end: 700, sound: [[0, "magic"]], color: C.pink, run: (c) => {
+      projectile(c.me.x + 10, c.me.y - 10, c.t.x, c.t.y, { dur: 280, size: 8, color: "#f9a8d4", arc: 40, trailColor: ["#f9a8d4", "#ffffff", "#c4b5fd"] });
+      for (let i = 0; i < (hi() ? 6 : 2); i++) projectile(c.t.x + rnd(-20, 20), c.t.y + rnd(-20, 20), c.me.x, c.me.y, { delay: 320 + i * 40, dur: 380, size: 3, color: C.blue, arc: rnd(-50, 50), trail: false });
+    } },
+    starfall: { impact: 560, stagger: 70, end: 1150, sound: [[0, "magic"], [500, "boom"], [700, "summon"]], color: C.pink, run: (c) => {
+      const b = box();
+      c.all.forEach((e, i) => projectile(e.x + 160, b.top - 40, e.x, e.y, { delay: 280 + i * 70, dur: 280, size: 9, color: "#f9a8d4", linear: true, trailColor: ["#ffffff", "#f9a8d4", "#fde68a"], onHit: () => {
+        if (!vis()) return; ring(e.x, e.y, { r1: 70, w: 5, color: "#fbcfe8" }); burst(e.x, e.y, { n: hi() ? 12 : 4, color: ["#f9a8d4", "#ffffff", "#fde68a"], speed: [60, 220], life: 520, size: [1.5, 3], shape: "spark", drag: 3 });
+      } }));
+      later(() => { if (!vis()) return; burst(c.me.x + 40, c.me.y - 30, { n: hi() ? 14 : 5, color: ["#fde68a", "#ffffff"], speed: [40, 140], life: 600, size: [1.5, 3], shape: "spark" }); }, 700);
+    } },
   };
 
   // ---------------- 打中、狀態、怪物動作的通用演出 ----------------
@@ -956,7 +1023,7 @@
     $("setCombo").textContent = `目前：特效「${{ off: "關閉", low: "簡潔", high: "華麗" }[settings.fx]}」＋ 音效「${{ off: "關閉", low: "簡潔", high: "最高強度" }[settings.sfx]}」`;
   }
   // 試看：在設定視窗裡的小舞台播放技能
-  const DEMO_HITS = { combo: 3, phantom: 6, thousand: 11 };
+  const DEMO_HITS = { combo: 3, phantom: 6, thousand: 11, sparks: 3, shadowdance: 7 };
   function demo(id) {
     const me = $("pvMe").getBoundingClientRect(), tg = $("pvTarget").getBoundingClientRect();
     const fake = { me: { x: me.left + me.width / 2, y: me.top + me.height / 2 }, t: { x: tg.left + tg.width / 2, y: tg.top + tg.height / 2 } };
@@ -965,7 +1032,7 @@
     const def = CAST[id] || CAST._default, sc = hi() ? 1 : 0.6, c = { me: fake.me, t: fake.t, tE: snap.enemies.demo, all: [snap.enemies.demo], center: fake.t };
     if (vis()) { safe(() => castFlourish(c.me, id, 1, def.end)); safe(() => def.run(c)); }
     soundsOf(def, c, id).forEach(([ms, fn]) => later(fn, ms * sc));
-    const n = DEMO_HITS[id] || (["shield", "fortress", "heal", "enchant"].includes(id) ? 0 : 1);
+    const n = DEMO_HITS[id] || (["shield", "fortress", "heal", "enchant", "sanctuary"].includes(id) ? 0 : 1);
     for (let i = 0; i < n; i++) {
       const time = (def.impact + i * (def.stagger || 60)) * sc, ev = { k: "hit", uid: "demo", dmg: Math.round(rnd(8, 20)) * (i === n - 1 && n > 3 ? 3 : 1), crit: i === n - 1 && Math.random() < 0.6 };
       if (def.perHit) later(() => vis() && safe(() => def.perHit(c, ev, i, fake.t)), time - (def.lead || 0) * sc);
