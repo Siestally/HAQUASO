@@ -84,14 +84,26 @@ const AI_SK = { bash: 6, smite: 5.5, fireball: 5, chain: 5, quake: 5.2, heal: 5,
   phantom: 5.6, starsigil: 5.6, frostbreath: 6.3, rend: 5.8, enchant: 4.5, thousand: 7, dragonfire: 7.2, genesis: 6.6,
   umbra: 8, oath: 6 };
 const AI_UPG = { atk: 5, hp: 4, leech: 3.2, crit: 3, fire: 2.8, cdr: 3, mpregen: 2.5, critdmg: 2, shield: 2, stun: 2.2, poison: 2, res: 1.8, mp: 1.4 };
+// 一組技能欄的分數：技能本身 + 流派加成（第 1 階 +2.5、第 2 階再 +2.5）+ 沒帶暈眩技能扣分（打巨龍要用）
+const SCHOOL_BONUS = [0, 2.5, 5];
+function loadoutScore(set) {
+  let v = set.reduce((a, k) => a + AI_SK[k], 0);
+  for (const x of DV.SCHOOLS) v += SCHOOL_BONUS[DV.tierOf(DV.schoolCount(set, x.id))];
+  if (!set.some((k) => DV.STUN_SKILLS.includes(k))) v -= 6;
+  return v;
+}
 function aiLoadout(S) {
   const p = S.p;
-  const sorted = p.skills.filter((k) => !DV.SKILLS[k].origin).sort((a, b) => AI_SK[b] - AI_SK[a]); // 星源技能不佔技能欄
-  const chosen = sorted.slice(0, p.slots);
-  // 一定要帶一個暈眩技能打巨龍
-  if (!chosen.some((k) => DV.STUN_SKILLS.includes(k))) {
-    const st = sorted.find((k) => DV.STUN_SKILLS.includes(k));
-    if (st) chosen[chosen.length - 1] = st;
+  const pool = p.skills.filter((k) => !DV.SKILLS[k].origin).sort((a, b) => AI_SK[b] - AI_SK[a]); // 星源技能不佔技能欄
+  // 先依分數填滿，再一個一個試著換掉，換了分數更高就換（考慮流派搭配）
+  const chosen = pool.slice(0, p.slots);
+  for (let improved = true, guard = 0; improved && guard < 10; guard++) {
+    improved = false;
+    for (let i = 0; i < chosen.length; i++) for (const k of pool) {
+      if (chosen.includes(k)) continue;
+      const trial = chosen.slice(); trial[i] = k;
+      if (loadoutScore(trial) > loadoutScore(chosen) + 1e-9) { chosen[i] = k; improved = true; }
+    }
   }
   p.loadout = chosen;
 }
@@ -101,7 +113,8 @@ function aiPickUpgrade(S) {
   const w = (key) => {
     const [type, id] = key.split(":");
     if (type === "up") return AI_UPG[id] + (id === "critdmg" && p.crit >= 0.18 ? 1.5 : 0) + (id === "hp" && p.maxHp >= 110 ? -2 : 0);
-    return Math.max(1, (AI_SK[id] - worst) * 1.5 + 2);
+    const sameSchool = DV.schoolCount(p.loadout, DV.SKILLS[id].school); // 能湊成流派的技能比較想要
+    return Math.max(1, (AI_SK[id] - worst) * 1.5 + 2 + (sameSchool >= 1 ? 1.5 : 0));
   };
   return S.pendingUpgrade.slice().sort((a, b) => w(b) - w(a) + (DV.R(S) - 0.5) * 0.6)[0];
 }

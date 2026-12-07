@@ -15,6 +15,11 @@ const QUICK = [
 const TIME_PRESETS = [15, 30, 60, 120, 240, 480]; // 最多 10 小時（滑桿上限 600 分鐘）
 const SIZE = 40;
 const RAR = G.RARITY.map((r) => r.name); // 基本、普通、稀有、史詩、超凡、神話、星源
+// 技能流派小標籤（見 logic/skills.js 的 SCHOOLS）
+const schTag = (s) => { const x = s && G.SCHOOL[s.school]; return x ? `<span class="sch" data-sch="${x.id}">${x.emoji} ${x.name}</span>` : ""; };
+// 技能欄裡各流派的狀態：[{ x, n, tier }]，只列出裝了至少 1 個的
+const schoolStatus = (loadout) => G.SCHOOLS.map((x) => { const n = G.schoolCount(loadout, x.id); return { x, n, tier: G.tierOf(n) }; }).filter((o) => o.n > 0);
+const schoolLine = (o) => `${o.x.emoji} ${o.x.name} ×${o.n}${o.tier ? `：${o.x.tiers[o.tier - 1]}` : "（再 1 個啟動：" + o.x.tiers[0] + "）"}`;
 const cdText = (s) => (s.once ? "每場限 1 次" : `冷卻 ${s.cd}`);
 // 特效：戰鬥規則發生的每件事都交給 fx.js（只有按下技能後才會收集）
 window.DV.fx = (ev) => FX.push(ev);
@@ -164,7 +169,8 @@ function renderStats() {
   $("potions").textContent = p.potions;
   $("slotText").textContent = `${p.loadout.length} / ${p.slots} 格`;
   $("loadoutChips").innerHTML = p.loadout.map((id) => `<span class="chip" data-r="${G.SKILLS[id].rarity}" title="${esc(RAR[G.SKILLS[id].rarity] + "・" + G.SKILLS[id].desc)}">${G.SKILLS[id].emoji} ${esc(G.SKILLS[id].name)}</span>`).join("")
-    + Array.from({ length: p.slots - p.loadout.length }, () => '<span class="chip" style="opacity:.5">＋ 空格</span>').join("");
+    + Array.from({ length: p.slots - p.loadout.length }, () => '<span class="chip" style="opacity:.5">＋ 空格</span>').join("")
+    + schoolStatus(p.loadout).filter((o) => o.tier).map((o) => `<span class="chip sch-on" data-sch="${o.x.id}" title="${esc(schoolLine(o))}">${o.x.emoji} ${o.x.name} ${o.tier === 2 ? "Ⅱ" : "Ⅰ"}</span>`).join("");
   const ups = Object.entries(p.upgrades);
   $("upgCount").textContent = ups.length ? `（${ups.reduce((a, [, n]) => a + n, 0)} 級）` : "";
   $("upgList").innerHTML = ups.length
@@ -333,9 +339,11 @@ function renderUpgrade() {
     if (type === "sk") {
       const s = G.SKILLS[id];
       const where = p.loadout.length < p.slots ? "會直接裝進空的技能欄" : "技能欄已滿，之後可在技能配置替換";
-      return `<button class="up-card skill-card" data-up="${key}" data-r="${s.rarity}"><span class="u-tag">📘 新技能・<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span></span>
+      const x = G.SCHOOL[s.school], n = x ? G.schoolCount(p.loadout, x.id) : 0;
+      const combo = x && n >= 1 && n < 3 ? `<span class="u-lv sch-hint" data-sch="${x.id}">${x.emoji} 技能欄已有 ${n} 個${x.name}，裝上就是 ×${n + 1}：${esc(x.tiers[n - 1])}</span>` : "";
+      return `<button class="up-card skill-card" data-up="${key}" data-r="${s.rarity}"><span class="u-tag">📘 新技能・<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span> ${schTag(s)}</span>
         <span class="u-ico">${s.emoji}</span><span class="u-name">${esc(s.name)}</span>
-        <span class="u-desc">${esc(s.desc)}</span><span class="u-lv">MP ${s.mp}・${cdText(s)}｜${where}</span></button>`;
+        <span class="u-desc">${esc(s.desc)}</span><span class="u-lv">MP ${s.mp}・${cdText(s)}｜${where}</span>${combo}</button>`;
     }
     const u = G.UPG[id], have = p.upgrades[id] || 0;
     return `<button class="up-card" data-up="${key}"><span class="u-tag">✨ 數值強化</span><span class="u-ico">${u.emoji}</span><span class="u-name">${esc(u.name)}</span>
@@ -635,11 +643,12 @@ function skillCard(k, p, opts = {}) {
   const tag = `<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span>`;
   if (!have) {
     const secret = s.rarity >= 4;
+    const tag2 = secret ? tag : tag + schTag(s);
     const why = s.rarity === 6 ? "最高稀有度，不會出現在三選一。據說藏在星域的某個角落……" : `還沒遇見的${RAR[s.rarity]}技能。${s.rarity === 5 ? "只在第二、三層出現，極稀有。" : "第二層以後比較常見。"}菁英和傳送門守衛的機率比較高。`;
-    return `<div class="sk-card locked" data-r="${s.rarity}"><span class="ico">${secret ? "🔒" : "❔"}</span><span class="nm">${secret ? "？？？" : esc(s.name)} ${tag}</span><span class="ds">${secret ? why : "還沒學會。打贏戰鬥、開寶箱或在商店買技能卷軸都有機會學到。"}</span></div>`;
+    return `<div class="sk-card locked" data-r="${s.rarity}"><span class="ico">${secret ? "🔒" : "❔"}</span><span class="nm">${secret ? "？？？" : esc(s.name)} ${tag2}</span><span class="ds">${secret ? why : "還沒學會。打贏戰鬥、開寶箱或在商店買技能卷軸都有機會學到。"}</span></div>`;
   }
   const inner = `<span class="ico">${s.emoji}</span>
-      <span class="nm">${esc(s.name)} ${tag}${on ? '<span class="cost">✔ 已裝備</span>' : ""}${s.origin ? '<span class="cost origin-free">✦ 不佔技能欄・戰鬥中一直都在</span>' : ""}</span>
+      <span class="nm">${esc(s.name)} ${tag}${schTag(s)}${on ? '<span class="cost">✔ 已裝備</span>' : ""}${s.origin ? '<span class="cost origin-free">✦ 不佔技能欄・戰鬥中一直都在</span>' : ""}</span>
       <span class="ds">${esc(s.desc)}<br><span class="cost">MP ${s.mp}・${cdText(s)}</span></span>`;
   // 星源技能不用裝備：只顯示，不能點
   return opts.static || s.origin ? `<div class="sk-card ${on || s.origin ? "on" : ""}" data-r="${s.rarity}">${inner}</div>` : `<button class="sk-card ${on ? "on" : ""}" data-eq="${k}" data-r="${s.rarity}">${inner}</button>`;
@@ -652,8 +661,12 @@ function renderLoadout() {
     const id = p.loadout[i];
     if (!id) return `<div class="lo-slot"><span class="ico">＋</span><span>空格</span></div>`;
     const s = G.SKILLS[id];
-    return `<div class="lo-slot filled" data-un="${id}" data-r="${s.rarity}" title="點一下卸下"><span class="ico">${s.emoji}</span><span class="nm">${esc(s.name)}</span><span class="sub">MP ${s.mp}・${cdText(s)}</span></div>`;
+    return `<div class="lo-slot filled" data-un="${id}" data-r="${s.rarity}" title="點一下卸下"><span class="ico">${s.emoji}</span><span class="nm">${esc(s.name)}</span><span class="sub">MP ${s.mp}・${cdText(s)}</span>${schTag(s)}</div>`;
   }).join("");
+  const st = schoolStatus(p.loadout);
+  $("loSchools").innerHTML = st.length
+    ? st.map((o) => `<div class="sch-row ${o.tier ? "on" : ""}" data-sch="${o.x.id}"><b>${o.x.emoji} ${o.x.name} ×${o.n}</b><span>${o.tier ? `第 ${o.tier === 2 ? "Ⅱ" : "Ⅰ"} 階：${esc(o.x.tiers[o.tier - 1])}` : `再裝 1 個啟動：${esc(o.x.tiers[0])}`}</span></div>`).join("")
+    : '<span class="sub">還沒有裝備技能。</span>';
   const all = Object.keys(G.SKILLS).filter((k) => !G.SKILLS[k].basic);
   const owned = all.filter((k) => p.skills.includes(k));
   $("loCount").textContent = `（已學會 ${owned.length} / ${all.length}）`;
@@ -1168,6 +1181,8 @@ function renderInfo() {
   } else if (infoTab === "sk") {
     const all = Object.keys(G.SKILLS).filter((k) => !G.SKILLS[k].basic);
     html = `<p class="sub">已學會 ${p.skills.length} / ${all.length} 種技能，裝備中 ${p.loadout.length} / ${p.slots} 格。<button class="link-btn" id="infoToLoadout" type="button">🎒 前往技能配置</button></p>` +
+      `<div class="info-sec">🧭 六大流派 <span class="cnt">技能欄裡同流派裝 2 個啟動第Ⅰ階、3 個以上第Ⅱ階</span></div><div class="sch-list">` +
+      G.SCHOOLS.map((x) => { const n = G.schoolCount(p.loadout, x.id), t = G.tierOf(n); return `<div class="sch-row ${t ? "on" : ""}" data-sch="${x.id}"><b>${x.emoji} ${x.name}<small>${x.skills.length} 種技能・裝備中 ${n}</small></b><span>Ⅰ（2 個）${esc(x.tiers[0])}<br>Ⅱ（3 個）${esc(x.tiers[1])}</span></div>`; }).join("") + `</div>` +
       [6, 5, 4, 3, 2, 1].map((r) => {
         const list = all.filter((k) => G.SKILLS[k].rarity === r).sort((x, y) => p.skills.includes(y) - p.skills.includes(x));
         return `<div class="info-sec"><span class="rar rar-${r}">${RAR[r]}</span><span class="cnt">已學會 ${list.filter((k) => p.skills.includes(k)).length} / ${list.length}</span></div><div class="lo-grid info-grid">${list.map((k) => skillCard(k, p, { static: true })).join("")}</div>`;

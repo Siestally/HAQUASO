@@ -59,8 +59,10 @@ function pureDamage(S, e, amount, log) {
 function effectChance(base, hit, res) { return Math.max(0, Math.min(0.95, base * (1 + hit) * (1 - res))); }
 function tryStun(S, e, base, log) {
   if (!e.alive) return false;
-  if (DV.chance(S, effectChance(base, S.p.effHit, e.res))) {
+  const frost = DV.schoolTier(S, "frost");
+  if (DV.chance(S, effectChance(base, S.p.effHit + (frost ? 0.2 : 0), e.res))) {
     e.stun = 1;
+    if (frost >= 2) e.vuln = Math.max(e.vuln || 0, 2); // 寒霜第 2 階：凍傷 = 易傷 2 回合
     if (e.id === "dragon" && e.phase === 2) { e.phase = 0; log.push("  💫 巨龍被打暈，蓄力被打斷了！"); }
     else log.push(`  💫 ${e.name} 暈眩了！`);
     fx({ k: "stun", uid: e.uid });
@@ -73,10 +75,15 @@ function dealTo(S, e, base, log, o = {}) {
   const p = S.p;
   if (!e.alive) return 0;
   if (e.dodge && !o.aoe && DV.chance(S, e.dodge)) { log.push(`  → ${e.emoji}${e.name} 閃開了！`); fx({ k: "dodge", uid: e.uid }); return 0; }
+  // 技能流派加成（見 logic/skills.js 的 SCHOOLS）
+  const casting = S.battle && S.battle.casting ? DV.SKILLS[S.battle.casting].school : null;
+  const tFire = casting === "fire" ? DV.schoolTier(S, "fire") : 0;
+  const tShadow = DV.schoolTier(S, "shadow");
+  const schoolMul = (1 + 0.2 * tFire) * (DV.schoolTier(S, "star") >= 2 ? 1.15 : 1) * (e.poison > 0 && DV.schoolTier(S, "venom") >= 2 ? 1.2 : 1);
   let crit = !!o.forceCrit;
   if (!crit && p.focus > 0) { crit = true; p.focus--; }
-  if (!crit) crit = DV.chance(S, p.crit + (o.critBonus || 0) + (p.enchant > 0 ? 0.15 : 0));
-  let dmg = base * (p.rage > 0 ? 1.5 : 1) * (p.enchant > 0 ? 1.25 : 1) * (p.weak > 0 ? 0.7 : 1) * (e.vuln > 0 ? 1.3 : 1) * (crit ? p.critDmg : 1);
+  if (!crit) crit = DV.chance(S, p.crit + (o.critBonus || 0) + (p.enchant > 0 ? 0.15 : 0) + (tShadow ? 0.1 : 0));
+  let dmg = base * schoolMul * (p.rage > 0 ? 1.5 : 1) * (p.enchant > 0 ? 1.25 : 1) * (p.weak > 0 ? 0.7 : 1) * (e.vuln > 0 ? 1.3 : 1) * (crit ? p.critDmg + (tShadow >= 2 ? 0.4 : 0) : 1);
   if (e.lazy && !e.lazyBroken && !o.ignoreLazy) dmg *= 0.1; // 躺平結界：只剩 10%
   dmg = Math.max(1, Math.round(dmg));
   let d = dmg;
@@ -87,7 +94,11 @@ function dealTo(S, e, base, log, o = {}) {
   if (p.lifesteal && d > 0) healPlayer(S, Math.round(d * p.lifesteal), null);
   if (p.poisonStrike && !o.aoe && e.alive && d > 0) e.poison += p.poisonStrike;
   if (e.reflect && d > 0 && !o.noReflect) { const r = Math.max(1, Math.round(d * e.reflect)); p.hp = Math.max(1, p.hp - r); log.push(`  🪞 鏡子把 ${r} 點傷害反彈給你`); }
-  if (e.hp <= 0) killEnemy(S, e, log);
+  if (tFire >= 2 && e.hp > 0 && d > 0) e.poison += 1; // 烈焰第 2 階：灼燒 +1
+  if (e.hp <= 0) {
+    killEnemy(S, e, log);
+    if (tShadow >= 2 && p.mp < p.maxMp) { p.mp = Math.min(p.maxMp, p.mp + 2); log.push("  🗡️ 暗影流派：MP +2"); }
+  }
   return d;
 }
 function aoe(S, mul, log) { for (const e of alive(S.battle)) dealTo(S, e, DV.baseAtk(S) * mul, log, { aoe: true }); }
@@ -95,7 +106,7 @@ function healPlayer(S, h, log) {
   const p = S.p, v = Math.max(0, Math.min(p.maxHp - p.hp, h));
   p.hp += v; if (log && v) log.push(`  💚 回復 ${v} HP`); if (v) fx({ k: "heal", v, quiet: !log, php: p.hp, pmax: p.maxHp }); return v;
 }
-function gainShield(S, amt, log) { S.p.shield += amt; log.push(`🛡️ 你獲得 ${amt} 點護盾（目前 ${S.p.shield}），持續到你的下回合`); fx({ k: "shield", v: amt }); }
+function gainShield(S, amt, log) { if (DV.schoolTier(S, "guard")) amt = Math.round(amt * 1.3); S.p.shield += amt; log.push(`🛡️ 你獲得 ${amt} 點護盾（目前 ${S.p.shield}），持續到你的下回合`); fx({ k: "shield", v: amt }); }
 function killEnemy(S, e, log) {
   e.alive = false;
   log.push(`  💀 ${e.emoji}${e.name} 被擊倒了！`);
@@ -134,7 +145,9 @@ function playerAct(S, skill, targetUid) {
     t = ts.find((e) => e.uid === targetUid) || ts[0];
   }
   fx({ k: "cast", id: skill, uid: t ? t.uid : null, mp: p.mp, mpMax: p.maxMp });
+  b.casting = skill; // 讓 dealTo 知道是哪個流派的技能
   s.use(S, t, log);
+  b.casting = null;
   return finishPlayerTurn(S, log);
 }
 // 現實回報觸發的免費一擊（必定暴擊，不消耗回合）
@@ -181,10 +194,11 @@ function endPlayerTurn(S, log) {
 function startPlayerTurn(S, log) {
   const b = S.battle, p = S.p;
   p.shield = 0; p.counter = false;
-  p.mp = Math.min(p.maxMp, p.mp + p.mpRegen);
+  p.mp = Math.min(p.maxMp, p.mp + p.mpRegen + (DV.schoolTier(S, "star") ? 1 : 0)); // 星輝流派：MP 回復 +1
   for (const k in b.cds) if (b.cds[k] > 0) b.cds[k]--;
   if (p.poison > 0) { p.hp = Math.max(0, p.hp - p.poison); fx({ k: "pdot", dmg: p.poison, php: p.hp, pmax: p.maxHp }); log.push(`☠️ 毒素發作，你受到 ${p.poison} 傷害`); p.poison--; if (p.hp <= 0) b.lastHit = "分心中毒"; }
   if (p.regen > 0 && p.hp > 0) { healPlayer(S, p.regenAmt, log); p.regen--; }
+  if (p.hp > 0 && DV.schoolTier(S, "guard") >= 2) healPlayer(S, Math.max(2, Math.round(p.maxHp * 0.04)), log); // 守護第 2 階
   b.round++;
 }
 function finishPlayerTurn(S, log) {
@@ -216,8 +230,9 @@ function enemyPhase(S, log) {
     if (!e.alive || p.hp <= 0) continue;
     e.turn++;
     if (e.poison > 0) {
-      const dd = Math.min(e.hp, e.poison);
-      e.hp = Math.max(0, e.hp - e.poison); fx({ k: "dot", uid: e.uid, dmg: dd, hp: e.hp, max: e.maxHp }); log.push(`☠️ ${e.emoji}${e.name} 毒發，受到 ${e.poison} 傷害`); e.poison--;
+      const pd = DV.schoolTier(S, "venom") ? Math.round(e.poison * 1.5) : e.poison; // 劇毒流派：毒發傷害 +50%
+      const dd = Math.min(e.hp, pd);
+      e.hp = Math.max(0, e.hp - pd); fx({ k: "dot", uid: e.uid, dmg: dd, hp: e.hp, max: e.maxHp }); log.push(`☠️ ${e.emoji}${e.name} 毒發，受到 ${pd} 傷害`); e.poison--;
       if (e.hp <= 0) { killEnemy(S, e, log); continue; }
     }
     if (e.stun > 0) { e.stun--; if (e.id === "dragon") e.phase = 0; log.push(`💫 ${e.emoji}${e.name} 暈眩中，無法行動`); decay(e); continue; }

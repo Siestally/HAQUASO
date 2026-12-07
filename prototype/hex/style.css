@@ -875,3 +875,22 @@ button.danger:hover { background: #3a1c26; }
 .relogin-btn { background: #f472b6; color: #2a0a17; border: 0; border-radius: 8px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
 .relogin-btn:hover { filter: brightness(1.1); }
 .relogin-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ============ 技能流派 ============ */
+[data-sch="fire"]   { --sc: #fb923c; }
+[data-sch="frost"]  { --sc: #7dd3fc; }
+[data-sch="venom"]  { --sc: #86efac; }
+[data-sch="shadow"] { --sc: #c4b5fd; }
+[data-sch="guard"]  { --sc: #fde68a; }
+[data-sch="star"]   { --sc: #f9a8d4; }
+.sch { display: inline-block; font-size: 10.5px; font-weight: 800; line-height: 1.4; padding: 0 6px; border-radius: 6px; white-space: nowrap;
+  color: var(--sc); background: color-mix(in srgb, var(--sc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); }
+.lo-slot .sch { margin-top: 2px; }
+.chip.sch-on { color: var(--sc); border-color: var(--sc); background: color-mix(in srgb, var(--sc) 12%, var(--bg-deep)); font-weight: 800; }
+.sch-list { display: grid; gap: 6px; margin-bottom: 4px; }
+.sch-row { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg-deep); opacity: .7; }
+.sch-row.on { opacity: 1; border-color: var(--sc); box-shadow: inset 3px 0 0 var(--sc); }
+.sch-row b { color: var(--sc); min-width: 92px; display: flex; flex-direction: column; }
+.sch-row b small { font-weight: 400; color: var(--dim); font-size: 11px; }
+.u-lv.sch-hint { color: var(--sc, #c4b5fd); }

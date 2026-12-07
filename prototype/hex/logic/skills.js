@@ -1,6 +1,6 @@
 // =====================================================================
 // 日常星航 Daily Voyage｜logic/skills.js
-// 玩家與技能：玩家初始值、30 種技能、數值強化
+// 玩家與技能：玩家初始值、技能、技能流派、數值強化
 // 純邏輯，不碰畫面。所有模組共用 DV 這個物件：別的模組的東西用 DV.名字 取用。
 // =====================================================================
 (function (root) {
@@ -215,6 +215,37 @@ const SKILLS = {
 const STUN_SKILLS = Object.keys(SKILLS).filter((k) => (SKILLS[k].tags || []).includes("stun"));
 const shieldAmt = (S) => S.p.shieldPow + Math.floor(S.p.maxHp / 20);
 
+// ---------------- 技能流派（六系） ----------------
+// 技能欄裡「同一流派」裝 2 個 → 啟動第 1 階加成；裝 3 個以上 → 第 2 階（取代第 1 階）
+// 只算裝備中的技能；基本攻擊和星源技能不屬於任何流派
+// 加成的實際效果寫在 logic/combat.js（搜尋 schoolTier）
+const SCHOOLS = [
+  { id: "fire",   name: "烈焰", emoji: "🔥", color: "#fb923c",
+    skills: ["fireball", "meteor", "whirlwind", "chain", "starsigil", "dragonfire"],
+    tiers: ["烈焰技能傷害 +20%", "烈焰技能傷害 +40%，命中的敵人灼燒 +1"] },
+  { id: "frost",  name: "寒霜", emoji: "❄️", color: "#7dd3fc",
+    skills: ["bash", "smite", "freeze", "quake", "timestop", "frostbreath"],
+    tiers: ["暈眩機率 +20%", "暈眩機率 +20%，被暈住的敵人凍傷 2 回合（受到傷害 +30%）"] },
+  { id: "venom",  name: "劇毒", emoji: "🐍", color: "#86efac",
+    skills: ["venom", "toxic", "sunder", "weaken", "drain", "burnlife"],
+    tiers: ["敵人毒發傷害 +50%", "敵人毒發傷害 +50%，中毒的敵人受到傷害 +20%"] },
+  { id: "shadow", name: "暗影", emoji: "🗡️", color: "#c4b5fd",
+    skills: ["pierce", "execute", "combo", "assassinate", "focus", "evade", "rend"],
+    tiers: ["暴擊率 +10%", "暴擊率 +10%、暴擊傷害 +40%，擊倒敵人回復 2 MP"] },
+  { id: "guard",  name: "守護", emoji: "🛡️", color: "#fde68a",
+    skills: ["shield", "fortress", "parry", "cleanse", "heal", "regen", "genesis"],
+    tiers: ["護盾 +30%", "護盾 +30%，每回合開始回復 4% 最大生命"] },
+  { id: "star",   name: "星輝", emoji: "✨", color: "#f9a8d4",
+    skills: ["meditate", "rage", "familiar", "enchant", "phantom", "thousand"],
+    tiers: ["每回合 MP 回復 +1", "每回合 MP 回復 +1，所有傷害 +15%"] },
+];
+const SCHOOL = Object.fromEntries(SCHOOLS.map((x) => [x.id, x]));
+for (const x of SCHOOLS) for (const k of x.skills) SKILLS[k].school = x.id;
+// 某流派在技能欄裡裝了幾個 / 目前第幾階（0 = 沒啟動）
+const schoolCount = (loadout, id) => loadout.reduce((n, k) => n + (SKILLS[k] && SKILLS[k].school === id ? 1 : 0), 0);
+const tierOf = (n) => (n >= 3 ? 2 : n >= 2 ? 1 : 0);
+const schoolTier = (S, id) => tierOf(schoolCount(S.p.loadout, id));
+
 // ---------------- 數值強化（三選一裡跟技能卡混在一起） ----------------
 const UPGRADES = [
   { id: "atk",     name: "磨利武器", emoji: "🗡️", desc: "攻擊力 +3",                    max: 9, apply: (p) => { p.atk += 3; } },
@@ -234,5 +265,5 @@ const UPGRADES = [
 const UPG = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
 const ORIGIN = Object.keys(SKILLS).filter((k) => SKILLS[k].origin);
-Object.assign(DV, { newPlayer, battleTemp, baseAtk, RARITY, SKILLS, STUN_SKILLS, ORIGIN, shieldAmt, UPGRADES, UPG });
+Object.assign(DV, { newPlayer, battleTemp, baseAtk, RARITY, SKILLS, STUN_SKILLS, ORIGIN, shieldAmt, UPGRADES, UPG, SCHOOLS, SCHOOL, schoolCount, tierOf, schoolTier });
 })(typeof window !== "undefined" ? window : globalThis);
