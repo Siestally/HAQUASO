@@ -11,7 +11,7 @@ const DV = (root.DV = root.DV || {});
 function newPlayer() {
   return { hp: 60, maxHp: 60, mp: 8, maxMp: 8, mpRegen: 2, atk: 8, crit: 0.10, critDmg: 1.5,
     effHit: 0, effRes: 0, shieldPow: 8, lifesteal: 0, poisonStrike: 0, fireMul: 1, cdr: 0,
-    potions: 1, gold: 15, upgrades: {}, skillLv: {}, // skillLv：技能等級（沒寫 = Lv1） umbraCharge: 3, // umbraCharge：暗影值（有「我即是暗影」才用得到）
+    potions: 1, gold: 15, upgrades: {}, skillLv: {}, relics: [], // relics：擁有的遺物 // skillLv：技能等級（沒寫 = Lv1） umbraCharge: 3, // umbraCharge：暗影值（有「我即是暗影」才用得到）
     skills: ["bash", "fireball", "shield"], loadout: ["bash", "fireball", "shield"], slots: DV.BAL.startSlots,
     ...battleTemp() };
 }
@@ -244,7 +244,9 @@ for (const x of SCHOOLS) for (const k of x.skills) SKILLS[k].school = x.id;
 // 某流派在技能欄裡裝了幾個 / 目前第幾階（0 = 沒啟動）
 const schoolCount = (loadout, id) => loadout.reduce((n, k) => n + (SKILLS[k] && SKILLS[k].school === id ? 1 : 0), 0);
 const tierOf = (n) => (n >= 3 ? 2 : n >= 2 ? 1 : 0);
-const schoolTier = (S, id) => tierOf(schoolCount(S.p.loadout, id));
+// 有「⭐ 星星貼紙」遺物時：同流派 2 個就直接是第Ⅱ階
+const tierFor = (p, n) => (p && p.relics && p.relics.includes("sticker") ? (n >= 2 ? 2 : 0) : tierOf(n));
+const schoolTier = (S, id) => tierFor(S.p, schoolCount(S.p.loadout, id));
 
 // ---------------- 技能等級（Lv1～3） ----------------
 // 三選一抽到「已經學會的技能」= 升級卡。只有屬於流派的技能能升級（基本攻擊、星源技能不行）
@@ -283,6 +285,27 @@ const UPGRADES = [
 ];
 const UPG = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
+// ---------------- 遺物（被動道具） ----------------
+// 打贏菁英戰、守門 Boss 時，三選一的第一張是遺物；商店也有機會賣。每種只能拿一次，拿了就一直有效（這一輪）。
+// 效果寫在 logic/combat.js（搜尋 hasRelic）；⚠️ 代號要跟 functions/_lib/rules.js 的 RELIC_IDS 一致
+const RELICS = [
+  { id: "pomodoro",    name: "番茄鐘",   emoji: "🍅", desc: "每到第 3、6、9…回合，技能不花 MP" },
+  { id: "coffee",      name: "黑咖啡",   emoji: "☕", desc: "每場戰鬥開始時獲得 10 點護盾" },
+  { id: "headphones",  name: "降噪耳機", emoji: "🎧", desc: "中毒每回合最多只扣你 3 HP" },
+  { id: "todo",        name: "待辦清單", emoji: "📋", desc: "擊倒敵人時回復 2 MP" },
+  { id: "icepack",     name: "冰敷袋",   emoji: "🧊", desc: "暈住敵人時，再對它造成 50% 攻擊力的傷害" },
+  { id: "handwarmer",  name: "暖暖包",   emoji: "🔥", desc: "全體技能命中的敵人灼燒 +1" },
+  { id: "lemon",       name: "檸檬片",   emoji: "🍋", desc: "敵人毒發後，50% 機率中毒層數不減少" },
+  { id: "pocketmirror",name: "隨身鏡",   emoji: "🪞", desc: "護盾擋下傷害時，把擋下的 50% 反彈給攻擊者" },
+  { id: "cutter",      name: "美工刀",   emoji: "✂️", desc: "每場戰鬥的第一次攻擊必定暴擊" },
+  { id: "charm",       name: "平安符",   emoji: "🧧", desc: "每場戰鬥第一次受到致命傷害時，保留 1 HP" },
+  { id: "bento",       name: "便當",     emoji: "🍱", desc: "打贏戰鬥時額外回復 10% 最大生命" },
+  { id: "sticker",     name: "星星貼紙", emoji: "⭐", desc: "流派加成：同流派裝 2 個就直接啟動第Ⅱ階（但只裝 1 個沒有加成）" },
+  { id: "candle",      name: "香氛蠟燭", emoji: "🕯️", desc: "戰鬥中每回合開始回復 2 HP" },
+];
+const RELIC = Object.fromEntries(RELICS.map((r) => [r.id, r]));
+const hasRelic = (p, id) => !!(p && p.relics && p.relics.includes(id));
+
 const ORIGIN = Object.keys(SKILLS).filter((k) => SKILLS[k].origin);
-Object.assign(DV, { newPlayer, battleTemp, baseAtk, RARITY, SKILLS, STUN_SKILLS, ORIGIN, shieldAmt, UPGRADES, UPG, SCHOOLS, SCHOOL, schoolCount, tierOf, schoolTier, MAX_SKILL_LV, LV_POWER, MASTERY, skillLv, canLevel, lvDesc });
+Object.assign(DV, { newPlayer, battleTemp, baseAtk, RARITY, SKILLS, STUN_SKILLS, ORIGIN, shieldAmt, UPGRADES, UPG, SCHOOLS, SCHOOL, schoolCount, tierOf, tierFor, schoolTier, RELICS, RELIC, hasRelic, MAX_SKILL_LV, LV_POWER, MASTERY, skillLv, canLevel, lvDesc });
 })(typeof window !== "undefined" ? window : globalThis);

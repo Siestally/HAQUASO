@@ -924,3 +924,8 @@ button.danger:hover { background: #3a1c26; }
 
 /* ============ 菁英詞綴 ============ */
 .badge.affix { border-color: #e11d48; color: #fecdd3; background: #3b0f1d; font-weight: 800; cursor: help; }
+
+/* ============ 遺物 ============ */
+.chip.relic-chip { border-color: #b45309; color: #fde68a; background: #2a1f0d; cursor: help; }
+.up-card.relic-card { border-color: #d97706; background: linear-gradient(180deg, #2a1f0d, var(--bg-deep)); box-shadow: 0 0 14px #f59e0b33; }
+.up-card.relic-card .u-tag { color: #fbbf24; }

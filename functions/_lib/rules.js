@@ -40,7 +40,8 @@ const SKILL_IDS = new Set(("bash,pierce,execute,combo,assassinate,drain,sunder,v
 const ORIGIN_IDS = new Set(["umbra", "oath"]);            // 星源技能：只能從彩蛋拿到
 const ORIGIN_NAME = { umbra: "我即是暗影", oath: "星誓爆裂" };
 const PRODUCTIVE = new Set(["study", "chores", "exercise"]);
-const MAX_SKILL_LV = 3;                                   // 技能等級上限 → skills.js 的 MAX_SKILL_LV
+const MAX_SKILL_LV = 3; // 技能等級上限 → skills.js 的 MAX_SKILL_LV
+const RELIC_IDS = new Set("pomodoro,coffee,headphones,todo,icepack,handwarmer,lemon,pocketmirror,cutter,charm,bento,sticker,candle".split(",")); // 遺物代號 → skills.js 的 RELICS
 const UPG_MAX = { atk: 9, crit: 5, critdmg: 5, hp: 9, mpregen: 3, mp: 4, poison: 3, stun: 3, shield: 4, res: 3, fire: 4, leech: 3, cdr: 1 };
 export const SLOTS = { dualWorld: "world", dualDaily: "daily" };
 
@@ -136,9 +137,11 @@ function cleanPlayer(p, eggs = {}) {
   const lv = {};
   for (const s of q.skills) { if (ORIGIN_IDS.has(s)) continue; const n = int(p.skillLv && p.skillLv[s], 1, MAX_SKILL_LV, 1); if (n > 1) lv[s] = n; }
   q.skillLv = lv;
+  // 遺物：代號要存在、不能重複
+  q.relics = [...new Set((Array.isArray(p.relics) ? p.relics : []).filter((r) => RELIC_IDS.has(r)))];
   // 星源技能不是三選一拿到的，不算在「強化和技能數量」裡；每升一級也算一次三選一
   const picks = Object.values(up).reduce((a, b) => a + b, 0) + Math.max(0, q.skills.filter((s) => !ORIGIN_IDS.has(s)).length - 3)
-    + Object.values(lv).reduce((a, n) => a + n - 1, 0);
+    + Object.values(lv).reduce((a, n) => a + n - 1, 0) + q.relics.length; // 每件遺物也算一次選擇
   return { p: q, picks };
 }
 

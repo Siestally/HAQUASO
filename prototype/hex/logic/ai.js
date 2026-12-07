@@ -83,12 +83,13 @@ const AI_SK = { bash: 6, smite: 5.5, fireball: 5, chain: 5, quake: 5.2, heal: 5,
   toxic: 3.4, regen: 3.2, pierce: 3.2, venom: 3.1, whirlwind: 3, parry: 3, weaken: 3, cleanse: 2.6, meditate: 2.5, burnlife: 2,
   phantom: 5.6, starsigil: 5.6, frostbreath: 6.3, rend: 5.8, enchant: 4.5, thousand: 7, dragonfire: 7.2, genesis: 6.6,
   umbra: 8, oath: 6 };
+const AI_RELIC = { sticker: 5, charm: 4, coffee: 4, pomodoro: 3.5, bento: 3.5, todo: 3, cutter: 3, candle: 3, pocketmirror: 2.5, icepack: 2.5, handwarmer: 2.5, lemon: 2, headphones: 2 }; // AI 心中的遺物價值（跟數值強化比較）
 const AI_UPG = { atk: 5, hp: 4, leech: 3.2, crit: 3, fire: 2.8, cdr: 3, mpregen: 2.5, critdmg: 2, shield: 2, stun: 2.2, poison: 2, res: 1.8, mp: 1.4 };
 // 一組技能欄的分數：技能本身 + 流派加成（第 1 階 +2.5、第 2 階再 +2.5）+ 沒帶暈眩技能扣分（打巨龍要用）
 const SCHOOL_BONUS = [0, 2.5, 5];
 function loadoutScore(set) {
   let v = set.reduce((a, k) => a + AI_SK[k] + 1.2 * (DV.skillLv(CUR_P, k) - 1), 0); // 等級越高越想帶
-  for (const x of DV.SCHOOLS) v += SCHOOL_BONUS[DV.tierOf(DV.schoolCount(set, x.id))];
+  for (const x of DV.SCHOOLS) v += SCHOOL_BONUS[DV.tierFor(CUR_P, DV.schoolCount(set, x.id))];
   if (!set.some((k) => DV.STUN_SKILLS.includes(k))) v -= 6;
   return v;
 }
@@ -113,6 +114,7 @@ function aiPickUpgrade(S) {
   const worst = p.loadout.length < p.slots ? 0 : Math.min(...p.loadout.map((k) => AI_SK[k]));
   const w = (key) => {
     const [type, id] = key.split(":");
+    if (type === "re") return AI_RELIC[id] || 4; // 遺物
     if (type === "lv") return p.loadout.includes(id) ? 3 + AI_SK[id] * 0.3 + (DV.skillLv(p, id) === 2 ? 0.8 : 0) : 1; // 升級：裝備中的技能才值得
     if (type === "up") return AI_UPG[id] + (id === "critdmg" && p.crit >= 0.18 ? 1.5 : 0) + (id === "hp" && p.maxHp >= 110 ? -2 : 0);
     const sameSchool = DV.schoolCount(p.loadout, DV.SKILLS[id].school); // 能湊成流派的技能比較想要

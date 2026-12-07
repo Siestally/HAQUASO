@@ -149,6 +149,8 @@ function offerUpgrades(S, opts = {}) {
   while (out.length < 3) {
     if (DV.chance(S, DV.BAL.skillCardChance) ? !takeSkill() && !takeUp() : !takeUp() && !takeSkill()) break;
   }
+  // 遺物卡（re:）：菁英、守門 Boss 打贏後多一張，放在最前面（變成四選一，不會擠掉原本的三張）
+  if (opts.relic) { const rs = DV.RELICS.filter((r) => !DV.hasRelic(S.p, r.id)); if (rs.length) out.unshift("re:" + rs[Math.floor(DV.R(S) * rs.length)].id); }
   S.pendingUpgrade = out.length ? out : null;
 }
 function chooseUpgrade(S, key) {
@@ -159,6 +161,10 @@ function chooseUpgrade(S, key) {
   if (type === "up") {
     DV.UPG[id].apply(p); p.upgrades[id] = (p.upgrades[id] || 0) + 1;
     msg = `✨ 獲得強化：${DV.UPG[id].emoji} ${DV.UPG[id].name}（${DV.UPG[id].desc}）`;
+  } else if (type === "re") {
+    p.relics = p.relics || []; p.relics.push(id);
+    const r = DV.RELIC[id];
+    msg = `🏺 獲得遺物：${r.emoji} ${r.name}（${r.desc}）`;
   } else if (type === "lv") {
     p.skillLv = p.skillLv || {};
     const lv = (p.skillLv[id] = DV.skillLv(p, id) + 1), sk = DV.SKILLS[id];

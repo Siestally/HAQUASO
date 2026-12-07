@@ -18,6 +18,8 @@ function startBattle(S, hexKey, kind) {
   Object.assign(S.p, DV.battleTemp(), { poison: S.p.poison || 0 });
   S.p.mp = S.p.maxMp;
   const b = S.battle;
+  if (DV.hasRelic(S.p, "coffee")) { S.p.shield += 10; b.log.push("☕ 黑咖啡：獲得 10 點護盾"); }
+  if (DV.hasRelic(S.p, "cutter")) S.p.focus = Math.max(S.p.focus, 1); // 美工刀：第一次攻擊必定暴擊
   b.log.push(`⚔️ ${enemies.map((e) => e.emoji + e.name).join("、")} 出現了！`);
   const aff = enemies.filter((e) => e.affix && e.affix.length);
   if (aff.length) b.log.push(`💀 菁英詞綴：${aff.map((e) => `${e.name}（${e.affix.map((a) => DV.AFFIXES[a].emoji + DV.AFFIXES[a].name).join("、")}）`).join("；")}`);
@@ -41,7 +43,9 @@ function validTargets(S, skill) {
 const lentUmbra = (S) => !!(S.battle && S.battle.umbraAwake);
 const ownedOrigin = (S) => DV.ORIGIN.filter((k) => S.p.skills.includes(k));
 const usableSkills = (S) => [...new Set(["strike", ...S.p.loadout.filter((k) => !DV.SKILLS[k].origin), ...ownedOrigin(S), ...(lentUmbra(S) ? ["umbra"] : [])])];
-const mpCost = (S, skill) => (skill === "umbra" && lentUmbra(S) ? 0 : DV.SKILLS[skill].mp);
+const mpCost = (S, skill) => (skill === "umbra" && lentUmbra(S) ? 0
+  : DV.hasRelic(S.p, "pomodoro") && S.battle && S.battle.round % 3 === 0 ? 0 // 番茄鐘：第 3、6、9…回合不花 MP
+  : DV.SKILLS[skill].mp);
 function canUse(S, skill) {
   const b = S.battle, s = DV.SKILLS[skill];
   if (!b || b.over || !s) return false;
@@ -69,6 +73,7 @@ function tryStun(S, e, base, log) {
   if (DV.chance(S, effectChance(Math.min(1, base + mastery), S.p.effHit + (frost ? 0.2 : 0), e.res))) {
     e.stun = 1;
     if (frost >= 2) e.vuln = Math.max(e.vuln || 0, 2); // 寒霜第 2 階：凍傷 = 易傷 2 回合
+    if (DV.hasRelic(S.p, "icepack")) { log.push("  🧊 冰敷袋"); dealTo(S, e, S.p.atk * 0.5, log, { aoe: true, noReflect: true }); }
     if (DV.isPrep(e) && e.phase === 2) { e.phase = 0; log.push(`  💫 ${e.name}被打暈，蓄力被打斷了！`); }
     else log.push(`  💫 ${e.name} 暈眩了！`);
     fx({ k: "stun", uid: e.uid });
@@ -104,9 +109,11 @@ function dealTo(S, e, base, log, o = {}) {
   if (e.reflect && d > 0 && !o.noReflect) { const r = Math.max(1, Math.round(d * e.reflect)); p.hp = Math.max(1, p.hp - r); log.push(`  🪞 鏡子把 ${r} 點傷害反彈給你`); }
   if (tFire >= 2 && e.hp > 0 && d > 0) e.poison += 1; // 烈焰第 2 階：灼燒 +1
   if (lv >= 3 && casting === "fire" && e.hp > 0 && d > 0) e.poison += 2; // 烈焰精通：灼燒 +2
+  if (castId && DV.SKILLS[castId].target === "all" && e.hp > 0 && d > 0 && DV.hasRelic(p, "handwarmer")) e.poison += 1; // 暖暖包
   if (e.hp <= 0) {
     killEnemy(S, e, log);
     if (tShadow >= 2 && p.mp < p.maxMp) { p.mp = Math.min(p.maxMp, p.mp + 2); log.push("  🗡️ 暗影流派：MP +2"); }
+    if (DV.hasRelic(p, "todo") && p.mp < p.maxMp) { p.mp = Math.min(p.maxMp, p.mp + 2); log.push("  📋 待辦清單：MP +2"); }
   }
   return d;
 }
@@ -141,7 +148,9 @@ function hitPlayer(S, e, base, log, label, raw) {
   if (p.shield > 0) {
     const ab = Math.min(p.shield, d); p.shield -= ab; d -= ab;
     if (ab > 0 && p.counter && e.alive && !raw) { log.push(`  🤺 你把 ${ab} 點傷害反擊回去`); dealTo(S, e, ab, log, { aoe: true, forceNoCrit: true }); }
+    if (ab > 0 && e.alive && !raw && DV.hasRelic(p, "pocketmirror")) { log.push("  🪞 隨身鏡反射"); dealTo(S, e, ab * 0.5, log, { aoe: true, noReflect: true }); }
   }
+  if (d >= p.hp && p.hp > 1 && DV.hasRelic(p, "charm") && !S.battle.charmUsed) { S.battle.charmUsed = true; const cut = d - (p.hp - 1); d -= cut; dmg -= cut; log.push("  🧧 平安符發光，你撐住了最後一口氣！"); }
   p.hp = Math.max(0, p.hp - d);
   S.battle.lastHit = e.name;
   fx({ k: "phit", uid: e.uid, id: e.id, dmg: d, blocked: dmg - d, raw: !!raw, php: p.hp, pmax: p.maxHp });
@@ -219,8 +228,9 @@ function startPlayerTurn(S, log) {
   p.shield = 0; p.counter = false;
   p.mp = Math.min(p.maxMp, p.mp + p.mpRegen + (DV.schoolTier(S, "star") ? 1 : 0)); // 星輝流派：MP 回復 +1
   for (const k in b.cds) if (b.cds[k] > 0) b.cds[k]--;
-  if (p.poison > 0) { p.hp = Math.max(0, p.hp - p.poison); fx({ k: "pdot", dmg: p.poison, php: p.hp, pmax: p.maxHp }); log.push(`☠️ 毒素發作，你受到 ${p.poison} 傷害`); p.poison--; if (p.hp <= 0) b.lastHit = "分心中毒"; }
+  if (p.poison > 0) { const pd = DV.hasRelic(p, "headphones") ? Math.min(3, p.poison) : p.poison; /* 降噪耳機 */ p.hp = Math.max(0, p.hp - pd); fx({ k: "pdot", dmg: pd, php: p.hp, pmax: p.maxHp }); log.push(`☠️ 毒素發作，你受到 ${pd} 傷害`); p.poison--; if (p.hp <= 0) b.lastHit = "分心中毒"; }
   if (p.regen > 0 && p.hp > 0) { healPlayer(S, p.regenAmt, log); p.regen--; }
+  if (p.hp > 0 && DV.hasRelic(p, "candle")) healPlayer(S, 2, null); // 香氛蠟燭
   if (p.hp > 0 && DV.schoolTier(S, "guard") >= 2) healPlayer(S, Math.max(2, Math.round(p.maxHp * 0.04)), log); // 守護第 2 階
   b.round++;
 }
@@ -255,7 +265,7 @@ function enemyPhase(S, log) {
     if (e.poison > 0) {
       const pd = DV.schoolTier(S, "venom") ? Math.round(e.poison * 1.5) : e.poison; // 劇毒流派：毒發傷害 +50%
       const dd = Math.min(e.hp, pd);
-      e.hp = Math.max(0, e.hp - pd); fx({ k: "dot", uid: e.uid, dmg: dd, hp: e.hp, max: e.maxHp }); log.push(`☠️ ${e.emoji}${e.name} 毒發，受到 ${pd} 傷害`); e.poison--;
+      e.hp = Math.max(0, e.hp - pd); fx({ k: "dot", uid: e.uid, dmg: dd, hp: e.hp, max: e.maxHp }); log.push(`☠️ ${e.emoji}${e.name} 毒發，受到 ${pd} 傷害`); if (!(DV.hasRelic(p, "lemon") && DV.chance(S, 0.5))) e.poison--; // 檸檬片
       if (e.hp <= 0) { killEnemy(S, e, log); continue; }
     }
     if (DV.hasAffix(e, "regen") && e.hp < e.maxHp && !(e.poison > 0)) { const h = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * 0.08))); e.hp += h; log.push(`💗 ${e.emoji}${e.name} 再生 +${h}`); fx({ k: "eheal", uid: e.uid, from: e.uid, v: h, hp: e.hp, max: e.maxHp }); }
@@ -281,7 +291,7 @@ function winBattle(S, log) {
   if (p.skills.includes("umbra")) p.umbraCharge = Math.min(3, (p.umbraCharge || 0) + 1); // 暗影值 +1
   const gold = b.enemies.length * DV.ri(S, 4, 8) + (b.kind === "elite" ? 15 : 0) + b.enemies.reduce((a, e) => a + 5 * ((e.affix && e.affix.length) || 0), 0); // 每個詞綴 +5 金幣
   p.gold += gold;
-  const heal = Math.round(p.maxHp * DV.BAL.waveHeal);
+  const heal = Math.round(p.maxHp * (DV.BAL.waveHeal + (DV.hasRelic(p, "bento") ? 0.1 : 0))); // 便當：多回 10%
   p.hp = Math.min(p.maxHp, p.hp + heal);
   Object.assign(p, DV.battleTemp());
   let drop = "";
@@ -300,7 +310,7 @@ function winBattle(S, log) {
     return { log, result: "win", egg: "umbra" };
   }
   // 菁英和守門 Boss：三選一裡至少有一張新技能
-  DV.offerUpgrades(S, { skills: b.kind === "elite" || b.kind === "portal" ? 1 : 0, rare: b.kind === "elite" || b.kind === "portal" });
+  DV.offerUpgrades(S, { skills: b.kind === "elite" || b.kind === "portal" ? 1 : 0, rare: b.kind === "elite" || b.kind === "portal", relic: b.kind === "elite" || b.kind === "portal" }); // 菁英、守門 Boss：第一張是遺物
   if (b.kind === "portal") S.afterUpgrade = "nextFloor";
   return { log, result: "win" };
 }

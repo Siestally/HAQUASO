@@ -20,7 +20,7 @@ const RAR = G.RARITY.map((r) => r.name); // 基本、普通、稀有、史詩、
 const lvTag = (id) => { const lv = G.skillLv(S.p, id); return lv > 1 ? `<span class="lv lv-${lv}">Lv${lv}</span>` : ""; };
 const schTag = (s) => { const x = s && G.SCHOOL[s.school]; return x ? `<span class="sch" data-sch="${x.id}">${x.emoji} ${x.name}</span>` : ""; };
 // 技能欄裡各流派的狀態：[{ x, n, tier }]，只列出裝了至少 1 個的
-const schoolStatus = (loadout) => G.SCHOOLS.map((x) => { const n = G.schoolCount(loadout, x.id); return { x, n, tier: G.tierOf(n) }; }).filter((o) => o.n > 0);
+const schoolStatus = (loadout) => G.SCHOOLS.map((x) => { const n = G.schoolCount(loadout, x.id); return { x, n, tier: G.tierFor(S.p, n) }; }).filter((o) => o.n > 0);
 const schoolLine = (o) => `${o.x.emoji} ${o.x.name} ×${o.n}${o.tier ? `：${o.x.tiers[o.tier - 1]}` : "（再 1 個啟動：" + o.x.tiers[0] + "）"}`;
 const cdText = (s) => (s.once ? "每場限 1 次" : `冷卻 ${s.cd}`);
 // 特效：戰鬥規則發生的每件事都交給 fx.js（只有按下技能後才會收集）
@@ -178,6 +178,11 @@ function renderStats() {
   $("upgList").innerHTML = ups.length
     ? ups.map(([id, n]) => `<button type="button" class="chip up-chip" data-info="up" title="${esc(G.UPG[id].desc)}（點一下看詳細）">${G.UPG[id].emoji} ${esc(G.UPG[id].name)} <b>Lv${n}</b><small>/${G.UPG[id].max}</small></button>`).join("")
     : '<span class="sub">打贏戰鬥後可以三選一。按「🔍 檢視強化」看全部 13 種強化。</span>';
+  const rel = p.relics || [];
+  $("relicCount").textContent = rel.length ? `（${rel.length} / ${G.RELICS.length}）` : "";
+  $("relicList").innerHTML = rel.length
+    ? rel.filter((id) => G.RELIC[id]).map((id) => `<span class="chip relic-chip" title="${esc(G.RELIC[id].desc)}">${G.RELIC[id].emoji} ${esc(G.RELIC[id].name)}</span>`).join("")
+    : '<span class="sub">打贏菁英或守門 Boss 時，可以多選一件遺物（被動道具）。</span>';
   $("floorName").textContent = G.FLOORS[S.floor].name;
   $("seedText").textContent = seedLabel();
   $("floorBar").innerHTML = G.FLOORS.map((_, i) => `<span class="${i < S.floor || S.won ? "done" : i === S.floor ? "now" : ""}"></span>`).join("");
@@ -338,6 +343,11 @@ function renderUpgrade() {
   const p = S.p;
   $("upGrid").innerHTML = S.pendingUpgrade.map((key) => {
     const [type, id] = key.split(":");
+    if (type === "re") {
+      const r = G.RELIC[id];
+      return `<button class="up-card relic-card" data-up="${key}"><span class="u-tag">🏺 遺物・一直有效</span><span class="u-ico">${r.emoji}</span><span class="u-name">${esc(r.name)}</span>
+        <span class="u-desc">${esc(r.desc)}</span><span class="u-lv">打贏菁英、守門 Boss 才有的額外選擇</span></button>`;
+    }
     if (type === "lv") {
       const s = G.SKILLS[id], lv = G.skillLv(p, id), on = p.loadout.includes(id);
       return `<button class="up-card skill-card lv-card" data-up="${key}" data-r="${s.rarity}"><span class="u-tag">⬆️ 技能升級・<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span> ${schTag(s)}</span>
