@@ -382,6 +382,19 @@ code { background: var(--bg-deep); padding: 1px 5px; border-radius: 5px; font-si
 .mini-burger .mb-social { width: 84%; } .mini-burger .mb-rest { width: 86%; height: 4px; } .mini-burger .mb-phone { width: 92%; height: 7px; }
 .mini-burger .mb-other { width: 80%; height: 4px; }
 .mb-more { font-size: 9px; color: #4c1d95; font-weight: 800; margin-top: 1px; }
+/* 年度星圖（main.js 的 renderYear） */
+#yearView .rec-actions { flex-wrap: wrap; align-items: center; }
+#yearView .rec-actions button { white-space: nowrap; }
+.year-wrap { position: relative; display: flex; justify-content: center; }
+#yearCanvas { border-radius: 14px; border: 1px solid var(--line); max-width: 100%; cursor: crosshair; touch-action: manipulation; }
+.year-tip { position: absolute; z-index: 2; width: 210px; padding: 8px 10px; border-radius: 10px; background: #0f0c1fee; border: 1px solid #6366f1; font-size: 12.5px; line-height: 1.55; box-shadow: 0 6px 18px #0008; }
+.year-tip b { display: block; margin-bottom: 2px; color: #e0e7ff; }
+.year-tip button { margin-top: 6px; width: 100%; padding: 4px 8px; font-size: 12.5px; }
+.year-stats { text-align: center; margin: 10px 0 6px; font-weight: 700; color: var(--text); font-size: 14px; }
+.year-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.year-legend .chip { font-size: 12px; }
+.year-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; background: var(--sc, #64748b); box-shadow: 0 0 6px var(--sc, transparent); }
+.year-dot.dim { background: #64748b; box-shadow: none; }
 .cal-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) { .cal-count { display: none; } .cal-grid, .cal-week { gap: 3px; } }
 

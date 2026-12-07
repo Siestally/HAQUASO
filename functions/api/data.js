@@ -1,6 +1,6 @@
 // =====================================================================
 // 日常星航｜帳號資料存取（Cloudflare Pages Function）
-//   GET /api/data → { games, records, clears, updatedAt }
+//   GET /api/data → { games, records, days, clears, updatedAt }（days：每日摘要，見 rules.js 的 mergeDays）
 //   PUT /api/data   { games?, records?, tz? }  → { ok, updatedAt, adjusted:[被修正的地方] }
 //     games：遊戲進度（dualWorld 星域、dualDaily 今日星域），只覆蓋有送來的欄位
 //     records：每天的回報紀錄（送來的清單 = 目前的紀錄；舊紀錄不能被改，只能刪）
@@ -10,7 +10,7 @@
 // 需要登入（Cookie dv_session）和 LIFE_KV 綁定，見 ../_lib/session.js
 // =====================================================================
 import { json, getSession, sessionCookie, rejectCrossSite, isAdmin } from "../_lib/session.js";
-import { SLOTS, cleanRecords, cleanGame, buildSummary, cleanTz } from "../_lib/rules.js";
+import { SLOTS, cleanRecords, cleanGame, buildSummary, cleanTz, mergeDays } from "../_lib/rules.js";
 
 const MAX_BYTES = 2_000_000; // 一次最多送約 2 MB
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -34,7 +34,7 @@ export async function onRequest({ request, env }) {
   const meta = isObj(old.meta) ? old.meta : {};
 
   if (request.method === "GET")
-    return json({ games: old.games, records: old.records || [], clears: meta.clears, updatedAt: old.updatedAt || 0 }, 200, extra);
+    return json({ games: old.games, records: old.records || [], days: old.days || {}, clears: meta.clears, updatedAt: old.updatedAt || 0 }, 200, extra);
 
   if (request.method === "PUT") {
     const text = await request.text();
@@ -48,6 +48,7 @@ export async function onRequest({ request, env }) {
     const grantedBefore = meta.granted;
     const { records, added } = cleanRecords(old.records, body.records, meta, now, tz, notes);
     meta.granted += added.reduce((a, r) => a + r.steps, 0);
+    const days = mergeDays(old.days, records, tz); // 每日摘要（年度星圖），伺服器自己算
 
     // 2. 遊戲存檔：先檢查星域再檢查今日星域（星源技能在星域解鎖，今日星域要看星域的結果）
     const games = { ...old.games };
@@ -73,7 +74,7 @@ export async function onRequest({ request, env }) {
       meta.sumSig = sig; meta.sumStable = stable; meta.sumAt = now;
       await env.LIFE_KV.put("summary:" + username, JSON.stringify(summary));
     }
-    await env.LIFE_KV.put(key, JSON.stringify({ games, records, meta, updatedAt: now }));
+    await env.LIFE_KV.put(key, JSON.stringify({ games, records, days, meta, updatedAt: now }));
     return json({ ok: true, updatedAt: now, clears: meta.clears, adjusted: notes }, 200, extra);
   }
 

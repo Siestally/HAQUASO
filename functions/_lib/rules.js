@@ -106,6 +106,39 @@ export function cleanRecords(oldList, incoming, meta, now, tz, notes) {
   return { records: out.slice(-RULES.maxRecords), added };
 }
 
+// ---------------- 每日摘要（年度星圖用） ----------------
+// days = { "2026-12-07": { study: 分鐘, exercise: 分鐘, ... } }，伺服器自己從回報紀錄算，不採用前端送來的數字。
+// 詳細紀錄最多留 maxRecords 筆，比最舊那筆還早的日子沿用舊的摘要，所以整年都看得到。
+// 前端 main.js 的 mergeDays 是同一套算法（訪客、本機帳號用）。
+export const DAYS_KEEP = 400;
+export function mergeDays(oldDays, records, tz) {
+  const fresh = {};
+  let first = null;
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!isObj(r) || !CATS[r.cat]) continue;
+    const d = dayKey(num(r.ts), tz);
+    if (first === null || d < first) first = d;
+    const o = (fresh[d] = fresh[d] || {});
+    o[r.cat] = (o[r.cat] || 0) + int(r.minutes, 0, RULES.maxMinutes, 0);
+  }
+  const out = {};
+  if (isObj(oldDays)) {
+    for (const [d, v] of Object.entries(oldDays)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !isObj(v) || (first !== null && d > first)) continue; // 紀錄還在的日子用重算的
+      const o = {};
+      for (const c of Object.keys(CATS)) { const m = int(v[c], 0, RULES.dayMinutes, 0); if (m) o[c] = m; }
+      if (Object.keys(o).length) out[d] = o;
+    }
+  }
+  for (const [d, o] of Object.entries(fresh)) {
+    if (d === first && out[d]) { for (const c of Object.keys(o)) out[d][c] = Math.max(out[d][c] || 0, o[c]); } // 最舊那天的紀錄可能被截掉一部分
+    else out[d] = o;
+  }
+  const keys = Object.keys(out).sort();
+  for (const d of keys.slice(0, Math.max(0, keys.length - DAYS_KEEP))) delete out[d];
+  return out;
+}
+
 // ---------------- 遊戲存檔 ----------------
 // 數值上限 = 初始值 + 強化次數 × 每次加多少 + 事件可能給的加成
 function cleanPlayer(p, eggs = {}) {

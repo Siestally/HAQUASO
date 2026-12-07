@@ -288,6 +288,7 @@ export async function onRequest({ request, env, params }) {
       exportedAt: new Date().toISOString(),
       account: { username: u.username, email: u.email || "", profile: u.profile, createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : null, consent: u.consent || null },
       records: (data && data.records) || [],
+      daySummary: (data && data.days) || {}, // 每日摘要（年度星圖用，每天各分類的總分鐘）
       games: (data && data.games) || {},
       friends: (await get("friends:" + u.username)) || { friends: [], incoming: [], outgoing: [] },
       friendSummary: await get("summary:" + u.username),

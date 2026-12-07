@@ -734,7 +734,26 @@ const KEEP_DAYS = 180;
 const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const keyToDate = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
 function pruneRecords() { const keep = Date.now() - KEEP_DAYS * 864e5; records = records.filter((r) => r.ts >= keep); }
-function saveRecords() { Account.save({ records, summary: buildSummary() }); }
+// 每日摘要（年度星圖用）：days = { "2026-12-07": { study: 分鐘, ... } }
+// 跟伺服器 functions/_lib/rules.js 的 mergeDays 同一套算法：紀錄還在的日子用紀錄重算，更早的日子沿用舊摘要
+let days = {};
+function mergeDays(oldDays, recs) {
+  const fresh = {}; let first = null;
+  for (const r of recs) {
+    if (!r || !G.CAT[r.cat]) continue;
+    const d = dayKey(r.ts); if (first === null || d < first) first = d;
+    const o = (fresh[d] = fresh[d] || {}); o[r.cat] = (o[r.cat] || 0) + (+r.minutes || 0);
+  }
+  const out = {};
+  for (const [d, v] of Object.entries(oldDays || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && v && typeof v === "object" && (first === null || d <= first)) out[d] = { ...v };
+  for (const [d, o] of Object.entries(fresh)) {
+    if (d === first && out[d]) for (const c of Object.keys(o)) out[d][c] = Math.max(out[d][c] || 0, o[c]);
+    else out[d] = o;
+  }
+  const keys = Object.keys(out).sort(); for (const d of keys.slice(0, Math.max(0, keys.length - 400))) delete out[d];
+  return out;
+}
+function saveRecords() { days = mergeDays(days, records); Account.save({ records, days, summary: buildSummary() }); }
 const WD = ["日", "一", "二", "三", "四", "五", "六"];
 const hhmm = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ""}` : `${m} 分`);
@@ -748,8 +767,8 @@ function openRecords() {
   showCalendar();
 }
 function showCalendar() {
-  selDay = null; closeSlice();
-  $("calView").hidden = false; $("dayView").hidden = true;
+  selDay = null; closeSlice(); stopYear();
+  $("calView").hidden = false; $("dayView").hidden = true; $("yearView").hidden = true;
   renderCalendar();
 }
 function renderCalendar() {
@@ -781,9 +800,147 @@ function renderCalendar() {
   // 示範紀錄只給訪客 / 本機帳號（雲端帳號的紀錄會進好友排行，伺服器也不收補登的舊紀錄）
   $("demoRecBtn").style.display = records.length || (Account.mode === "cloud" && !Account.user.guest) ? "none" : "";
 }
+// ================= 年度星圖：每天一顆星 =================
+// 資料來自每日摘要 days（見 mergeDays），所以超過 180 天、詳細紀錄已經刪掉的日子也畫得出來。
+// 排法：從 1 月 1 日在中心開始，沿著螺旋往外繞兩圈到 12 月 31 日。
+//   大小、亮度 = 那天滑手機以外的總時間；顏色 = 那天時間最多的分類對應的流派（logic/report.js 的 school）
+//   連續兩天都有點亮 → 連一條星座線；只有滑手機的日子是一顆灰暗的小星
+let yearShown = new Date().getFullYear(), yearRaf = 0, yearStars = [], yearPin = null, yearDim = null;
+const PHONE = "phone";
+function catSchoolColor(cat) { const c = G.CAT[cat], x = c && G.SCHOOL[c.school]; return x ? x.color : "#94a3b8"; }
+function dayInfo(k) {
+  const o = days[k]; if (!o) return null;
+  let total = 0, top = null;
+  for (const [c, m] of Object.entries(o)) if (c !== PHONE) { total += m; if (!top || m > o[top]) top = c; }
+  return { o, total, top, phone: o[PHONE] || 0 };
+}
+function yearData(y) {
+  const n = new Date(y, 1, 29).getMonth() === 1 ? 366 : 365, todayK = dayKey(Date.now()), list = [];
+  for (let i = 0; i < n; i++) { const d = new Date(y, 0, 1 + i), k = dayKey(d.getTime()); list.push({ i, k, d, info: dayInfo(k), future: k > todayK, today: k === todayK }); }
+  return list;
+}
+function stopYear() { cancelAnimationFrame(yearRaf); yearRaf = 0; yearPin = null; if ($("yearTip")) $("yearTip").hidden = true; }
+function openYear() {
+  selDay = null; closeSlice();
+  $("calView").hidden = true; $("dayView").hidden = true; $("yearView").hidden = false;
+  yearShown = calMonth.getFullYear();
+  renderYear(true);
+}
+function renderYear(animate) {
+  stopYear();
+  const y = yearShown, list = yearData(y), keys = Object.keys(days).sort();
+  const firstY = keys.length ? +keys[0].slice(0, 4) : y;
+  $("yearTitle").textContent = `${y} 年`;
+  $("yearPrev").disabled = y <= Math.min(firstY, new Date().getFullYear());
+  $("yearNext").disabled = y >= new Date().getFullYear();
+  // 統計
+  const lit = list.filter((s) => s.info && s.info.total > 0);
+  const totalMin = lit.reduce((a, s) => a + s.info.total, 0);
+  let best = 0, run = 0; for (const s of list) { if (s.info && s.info.total > 0) best = Math.max(best, ++run); else if (!s.future) run = 0; }
+  const bySchool = {}; for (const s of lit) for (const [c, m] of Object.entries(s.info.o)) { const sc = G.CAT[c] && G.CAT[c].school; if (sc) bySchool[sc] = (bySchool[sc] || 0) + m; }
+  const topSc = Object.entries(bySchool).sort((a, b) => b[1] - a[1])[0];
+  const topX = topSc && G.SCHOOL[topSc[0]];
+  const statText = lit.length
+    ? `這一年點亮了 ${lit.length} 顆星・共 ${(totalMin / 60).toFixed(1)} 小時・最長連續 ${best} 天${topX ? `・最常共鳴：${topX.emoji} ${topX.name}` : ""}`
+    : "這一年還沒有星星。回報一件現實中的事，今天的位置就會亮起來！";
+  $("yearStats").textContent = statText;
+  $("yearCanvas").setAttribute("aria-label", `${y} 年的年度星圖。${statText}`);
+  $("yearLegend").innerHTML = G.CATEGORIES.filter((c) => c.school).map((c) => { const x = G.SCHOOL[c.school]; return `<span class="chip" data-sch="${x.id}"><i class="year-dot"></i>${c.icon} ${esc(c.name)} → ${x.emoji} ${x.name}</span>`; }).join("")
+    + '<span class="chip"><i class="year-dot dim"></i>🥩 只有滑手機</span>';
+  // 畫布大小
+  const cv = $("yearCanvas"), wrap = $("yearWrap"), W = Math.max(280, Math.min(760, wrap.clientWidth || 600)), H = Math.min(Math.round(W * 0.82), Math.max(300, innerHeight - 300)); // 整個視窗要放得進螢幕
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; yearDim = { W, H, dpr };
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46, N = list.length;
+  yearStars = list.map((s) => {
+    // 半徑用開根號：內圈、外圈每天的間距差不多，內圈才不會擠成一團（2.5 圈）
+    const t = s.i / (N - 1), r = R * Math.sqrt(0.05 + 0.95 * t), a = -Math.PI / 2 + (Math.sqrt(0.05 + 0.95 * t) - Math.sqrt(0.05)) / (1 - Math.sqrt(0.05)) * Math.PI * 5;
+    const tot = s.info ? s.info.total : 0;
+    return { ...s, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, a,
+      size: tot > 0 ? 1.2 + Math.min(2.8, Math.sqrt(tot / 30) * 0.9) : s.info ? 1.1 : 0.7,
+      col: tot > 0 ? catSchoolColor(s.info.top) : "#64748b" };
+  });
+  const motion = animate && FX.settings.fx !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t0 = performance.now(), DUR = 1600;
+  const frame = (now) => {
+    const p = motion ? Math.min(1, (now - t0) / DUR) : 1;
+    drawYear(cv.getContext("2d"), W, H, dpr, y, p);
+    yearRaf = p < 1 ? requestAnimationFrame(frame) : 0;
+  };
+  yearRaf = requestAnimationFrame(frame);
+}
+function drawYear(g, W, H, dpr, y, p) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // 深空背景 + 固定位置的背景小星（用年份當種子，每次打開都一樣）
+  const bg = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
+  bg.addColorStop(0, "#1b1640"); bg.addColorStop(1, "#07060f");
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  let seed = y * 9301 + 49297; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 140; i++) { g.globalAlpha = 0.15 + rnd() * 0.35; g.fillStyle = "#cbd5e1"; g.fillRect(rnd() * W, rnd() * H, 1, 1); }
+  g.globalAlpha = 0.07; g.fillStyle = "#fff"; g.font = `900 ${Math.round(W * 0.09)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(y), W / 2, H / 2);
+  const shown = Math.floor(p * yearStars.length);
+  // 航道（淡淡的螺旋）與月份標籤
+  g.globalAlpha = 0.12; g.strokeStyle = "#a5b4fc"; g.lineWidth = 1; g.beginPath();
+  yearStars.forEach((s, i) => (i ? g.lineTo(s.x, s.y) : g.moveTo(s.x, s.y))); g.stroke();
+  g.globalAlpha = 0.55; g.fillStyle = "#c7d2fe"; g.font = "700 11px sans-serif";
+  for (const s of yearStars) if (s.d.getDate() === 1) { const ox = Math.cos(s.a) * 16, oy = Math.sin(s.a) * 16; g.fillText(`${s.d.getMonth() + 1}月`, s.x + ox, s.y + oy); }
+  // 星座線：連續兩天都點亮
+  g.lineWidth = 1.2;
+  for (let i = 1; i < shown; i++) {
+    const a = yearStars[i - 1], b = yearStars[i];
+    if (a.info && a.info.total > 0 && b.info && b.info.total > 0) { g.globalAlpha = 0.45; g.strokeStyle = b.col; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  }
+  // 星星（不用 lighter 疊加，不然相鄰的光暈會糊成一片白）
+  for (let i = 0; i < yearStars.length; i++) {
+    const s = yearStars[i];
+    if (s.future) { g.globalAlpha = 0.07; g.fillStyle = "#94a3b8"; g.beginPath(); g.arc(s.x, s.y, 0.8, 0, Math.PI * 2); g.fill(); continue; }
+    if (i >= shown) continue;
+    const fresh = Math.min(1, (shown - i) / 12); // 剛出現的星星從小放大
+    if (s.info && s.info.total > 0) {
+      const r = s.size * (0.4 + 0.6 * fresh), gl = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 2.6);
+      gl.addColorStop(0, s.col); gl.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = 0.32; g.fillStyle = gl; g.beginPath(); g.arc(s.x, s.y, r * 2.6, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1; g.fillStyle = s.col; g.beginPath(); g.arc(s.x, s.y, r, 0, Math.PI * 2); g.fill();
+      if (r > 2.4) { g.fillStyle = "#ffffff"; g.globalAlpha = 0.85; g.beginPath(); g.arc(s.x, s.y, r * 0.35, 0, Math.PI * 2); g.fill(); } // 亮的日子中間有白色星芯
+    } else { g.globalAlpha = s.info ? 0.45 : 0.18; g.fillStyle = s.info ? "#64748b" : "#94a3b8"; g.beginPath(); g.arc(s.x, s.y, s.size, 0, Math.PI * 2); g.fill(); }
+  }
+  const td = yearStars.find((s) => s.today);
+  if (td && p >= 1) { g.globalAlpha = 0.9; g.strokeStyle = "#fde68a"; g.lineWidth = 1.5; g.beginPath(); g.arc(td.x, td.y, 9, 0, Math.PI * 2); g.stroke(); }
+  if (yearPin) { g.globalAlpha = 1; g.strokeStyle = "#ffffff"; g.lineWidth = 1.5; g.beginPath(); g.arc(yearPin.x, yearPin.y, 11, 0, Math.PI * 2); g.stroke(); }
+  g.globalAlpha = 1;
+}
+function yearStarAt(ev) {
+  const r = $("yearCanvas").getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  let best = null, bd = 14 * 14;
+  for (const s of yearStars) { if (s.future) continue; const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+function showYearTip(s, pinned) {
+  const tip = $("yearTip");
+  if (!s) { tip.hidden = true; return; }
+  const parts = s.info ? G.CATEGORIES.filter((c) => s.info.o[c.id]).map((c) => `${c.icon} ${esc(c.name)} ${fmtMin(s.info.o[c.id])}`) : [];
+  const hasDetail = records.some((r) => dayKey(r.ts) === s.k);
+  tip.innerHTML = `<b>${s.d.getMonth() + 1} 月 ${s.d.getDate()} 日（週${WD[s.d.getDay()]}）</b>` +
+    (parts.length ? `<div>${parts.join("<br>")}</div>` : "<div class=\"sub\">這天沒有回報，休息也很好。</div>") +
+    (pinned && hasDetail ? `<button class="ghost" data-yday="${s.k}">🍔 看這天的漢堡</button>` : pinned && parts.length ? '<div class="sub">詳細紀錄只保留 180 天，這裡只剩摘要。</div>' : "");
+  tip.hidden = false;
+  const wr = $("yearWrap").getBoundingClientRect(), cr = $("yearCanvas").getBoundingClientRect();
+  const left = Math.min(cr.left - wr.left + s.x + 14, wr.width - 220), top = Math.max(4, cr.top - wr.top + s.y - 20);
+  tip.style.left = Math.max(4, left) + "px"; tip.style.top = top + "px";
+}
+function exportYear() {
+  stopYear(); renderYear(false);
+  const cv = $("yearCanvas"), g = cv.getContext("2d"), W = parseFloat(cv.style.width);
+  requestAnimationFrame(() => {
+    g.globalAlpha = 0.9; g.fillStyle = "#e0e7ff"; g.font = "800 14px sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic";
+    g.fillText(`🚀 日常星航・${yearShown} 年度星圖`, 12, 22);
+    g.font = "12px sans-serif"; g.globalAlpha = 0.7; g.fillText($("yearStats").textContent.slice(0, Math.floor(W / 11)), 12, parseFloat(cv.style.height) - 12);
+    cv.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `日常星航-年度星圖-${yearShown}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); renderYear(false); }, "image/png");
+  });
+}
 function openDay(k) {
-  selDay = k; closeSlice();
-  $("calView").hidden = true; $("dayView").hidden = false;
+  selDay = k; closeSlice(); stopYear();
+  $("calView").hidden = true; $("dayView").hidden = false; $("yearView").hidden = true;
   const d = keyToDate(k);
   $("dayTitle").textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日（週${WD[d.getDay()]}）的漢堡${k === dayKey(Date.now()) ? "・今天" : ""}`;
   $("dayNext").disabled = k >= dayKey(Date.now());
@@ -963,7 +1120,7 @@ QUICK.forEach((q) => {
 initReportForm();
 $("recBtn").onclick = openRecords;
 $("recBtn2").onclick = openRecords;
-$("recClose").onclick = () => $("recModal").classList.remove("open");
+$("recClose").onclick = () => { stopYear(); $("recModal").classList.remove("open"); };
 $("sortBtn").onclick = () => { recSort = recSort === "time" ? "cat" : "time"; renderBurger(); };
 $("calPrev").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); };
 $("calNext").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); };
@@ -993,6 +1150,16 @@ $("loGrid").addEventListener("click", (e) => {
   $("loHint").textContent = r.error ? "⚠️ " + r.error : ""; renderLoadout();
 });
 $("demoRecBtn").onclick = addDemoRecords;
+// 年度星圖
+$("yearBtn").onclick = openYear;
+$("yearBack").onclick = showCalendar;
+$("yearPrev").onclick = () => { yearShown--; renderYear(true); };
+$("yearNext").onclick = () => { yearShown++; renderYear(true); };
+$("yearPng").onclick = exportYear;
+$("yearCanvas").addEventListener("pointermove", (e) => { if (!yearPin && e.pointerType === "mouse") showYearTip(yearStarAt(e), false); });
+$("yearCanvas").addEventListener("pointerleave", () => { if (!yearPin) $("yearTip").hidden = true; });
+$("yearCanvas").addEventListener("click", (e) => { const s = yearStarAt(e); yearPin = s; showYearTip(s, true); if (!yearRaf && yearDim) drawYear($("yearCanvas").getContext("2d"), yearDim.W, yearDim.H, yearDim.dpr, yearShown, 1); });
+$("yearTip").addEventListener("click", (e) => { const b = e.target.closest("button[data-yday]"); if (!b) return; const d = keyToDate(b.dataset.yday); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); openDay(b.dataset.yday); });
 $("sliceLayer").addEventListener("click", (e) => {
   if (e.target.id === "sliceLayer") return closeSlice();
   const b = e.target.closest("button[data-act]"); if (!b) return;
@@ -1405,6 +1572,7 @@ document.addEventListener("keydown", (e) => {
 const validGame = (g) => g && g.map && g.p && g.p.loadout;
 Account.start(({ user, data }) => {
   records = Array.isArray(data.records) ? data.records : [];
+  days = mergeDays(data.days || {}, records); Account.save({ days }); // 先把每日摘要補齊，再刪掉太舊的詳細紀錄
   pruneRecords();
   renderMe();
   const games = data.games || {};

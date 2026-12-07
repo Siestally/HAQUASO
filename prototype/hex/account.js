@@ -11,6 +11,7 @@
   const GAME_KEY = "lifeRPG-hex-v5";       // 舊版（只有一個存檔）
   const SLOT_KEY = "lifeRPG-game";         // 新版：每個存檔欄位一個 key，例如 lifeRPG-game-world:帳號
   const REC_KEY = "lifeRPG-records";
+  const DAYS_KEY = "lifeRPG-days";         // 每日摘要（年度星圖），雲端帳號以伺服器算的為準
   const SUM_KEY = "lifeRPG-summary";       // 本機帳號的好友摘要
   const REL_KEY = "lifeRPG-rel";           // 本機帳號的好友關係
 
@@ -277,7 +278,7 @@
   }
   // 讀這個帳號的資料：{ games: { 存檔欄位: 遊戲狀態 }, records: 每天的回報紀錄 }
   A.loadData = async () => {
-    const cached = { games: localGames(), records: lsGet(k(REC_KEY), []) };
+    const cached = { games: localGames(), records: lsGet(k(REC_KEY), []), days: lsGet(k(DAYS_KEY), {}) };
     if (A.mode !== "cloud" || A.user.guest) return cached;
     try {
       const d = await api("/api/data");
@@ -293,7 +294,7 @@
         setTimeout(() => A.save({ ...(extra.length ? { records } : {}), ...(Object.keys(newer).length ? { games: newer } : {}) }), 0);
         A.recovered = extra.length + Object.keys(newer).length;
       }
-      return { games, records };
+      return { games, records, days: { ...(cached.days || {}), ...(d.days || {}) } };
     } catch (e) { return cached; }
   };
   // 比較兩份存檔誰的進度比較多（日期 → 輪數 → 破關 → 樓層 → 行動次數）；只有這台電腦「明確比較新」才用它
@@ -304,7 +305,7 @@
     for (let i = 0; i < x.length; i++) { if (x[i] > y[i]) return true; if (x[i] < y[i]) return false; }
     return false;
   }
-  // 存資料：part = { games?: { 欄位: 狀態 }, records?: [...], summary?: {...} }
+  // 存資料：part = { games?: { 欄位: 狀態 }, records?: [...], days?: {...}, summary?: {...} }
   // 本機：0.3 秒內的多次存檔合併成一次寫入；雲端的節奏見下面
   let timer = null, timerAt = 0, pending = {}, localTimer = null, localPending = {};
   // 雲端上傳的節奏（Cloudflare KV 免費版每天只能寫入 1,000 次，要省著用）：
@@ -329,6 +330,7 @@
     if (!A.user) return;
     if (part.games) for (const [slot, g] of Object.entries(part.games)) lsSet(slotKey(slot), g);
     if (part.records !== undefined) lsSet(k(REC_KEY), part.records);
+    if (part.days) lsSet(k(DAYS_KEY), part.days);
     if (part.summary && !A.user.guest) lsSet(k(SUM_KEY), { ...lsGet(k(SUM_KEY), {}), ...part.summary, updatedAt: Date.now() });
   }
   async function flushCloud(keepalive) {
@@ -352,6 +354,7 @@
     if (!A.user) return;
     if (part.games) localPending.games = { ...(localPending.games || {}), ...part.games };
     if (part.records !== undefined) localPending.records = part.records;
+    if (part.days) localPending.days = part.days; // 每日摘要只存本機：雲端的由伺服器自己從紀錄算
     if (part.summary) localPending.summary = { ...(localPending.summary || {}), ...part.summary };
     if (!localTimer) localTimer = setTimeout(flushLocal, 300);
     if (A.mode !== "cloud" || A.user.guest) return;

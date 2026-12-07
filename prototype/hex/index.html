@@ -360,12 +360,36 @@
           <b class="cal-title" id="calTitle"></b>
           <button class="ghost" id="calNext">▶</button>
           <button class="ghost" id="calToday">今天</button>
+          <button class="ghost" id="yearBtn">🌌 年度星圖</button>
           <button class="ghost" id="recClose">✕ 關閉</button>
         </div>
       </div>
       <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-foot"><span class="sub" id="calStats"></span><button class="ghost" id="demoRecBtn">🧪 放入示範紀錄</button></div>
+    </div>
+
+    <!-- 年度星圖：每天一顆星（main.js 的 renderYear） -->
+    <div id="yearView" hidden>
+      <div class="rec-head">
+        <div>
+          <h2 style="font-size:17px;color:var(--text);margin:0">🌌 年度星圖</h2>
+          <p class="sub">每一天是一顆星：越亮代表那天做了越多事，顏色是那天最多的共鳴流派。連續回報的日子會連成星座。</p>
+        </div>
+        <div class="rec-actions">
+          <button class="ghost" id="yearPrev">◀</button>
+          <b class="cal-title" id="yearTitle"></b>
+          <button class="ghost" id="yearNext">▶</button>
+          <button class="ghost" id="yearPng">⬇️ 存成圖片</button>
+          <button class="ghost" id="yearBack">← 回日曆</button>
+        </div>
+      </div>
+      <div class="year-wrap" id="yearWrap">
+        <canvas id="yearCanvas" role="img"></canvas>
+        <div class="year-tip" id="yearTip" hidden></div>
+      </div>
+      <div class="year-stats" id="yearStats"></div>
+      <div class="year-legend" id="yearLegend"></div>
     </div>
 
     <!-- 單日漢堡 -->
