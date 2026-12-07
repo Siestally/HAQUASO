@@ -9,3 +9,6 @@ hex-*/
 .env
 data/
 node_modules/
+
+# 舊版倉庫的本機備份（不要推上 GitHub，會讓 Cloudflare 部署失敗）
+HAQUASO-old/
