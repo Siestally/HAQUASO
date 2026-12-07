@@ -544,7 +544,8 @@ async function report(text, catOverride, minOverride) {
   }
   const C = G.CAT[cat];
   const procrast = C.kind === "procrastinate";
-  addLog(r.story, procrast ? "bad" : "good", `${C.icon} ${C.name}・${out.minutes} 分鐘 → 👣 行動點 +${out.gain}${out.healed ? `、💚 +${out.healed} HP` : ""}`);
+  const builtIn = offline && Account.mode === "cloud" ? "📖 內建故事・" : ""; // AI 這次沒接上：在紀錄上標出來，玩家知道不是壞掉
+  addLog(r.story, procrast ? "bad" : "good", `${builtIn}${C.icon} ${C.name}・${out.minutes} 分鐘 → 👣 行動點 +${out.gain}${out.healed ? `、💚 +${out.healed} HP` : ""}`);
   if (out.spawned) addLog(out.spawned === "elite" ? "💀 耍廢太久了……旁邊的星域出現了一隻菁英怪！" : "👾 你拖延的念頭在旁邊的星域化成了怪物……", "bad");
   // 存進本週紀錄（漢堡的一層）
   records.push({ id: Date.now() + "" + Math.floor(Math.random() * 1000), ts: Date.now(), text, cat, minutes: out.minutes, steps: out.gain, story: r.story, detail: out.detail });
@@ -569,13 +570,16 @@ const AI_MSG = {
   timeout: "AI 說書回應太慢",
   quota: "AI 說書今天太忙了（額度用完）",
   key: "AI 說書的金鑰設定有問題", nokey: "AI 說書還沒設定好",
+  network: "AI 說書連不上（網路不穩）", parse: "AI 說書這次講得亂七八糟",
+  filtered: "AI 說書不方便改寫這句話",
 };
 const aiWarned = new Set();
 function aiTrouble(code, err) {
   console.warn("[日常星航] AI 說書失敗，改用內建故事：", code, err && err.message, err && err.detail ? err.detail : "");
   if (Account.mode !== "cloud") return;
+  if (!navigator.onLine) code = "network";
   const key = AI_MSG[code] ? code : "other";
-  if (aiWarned.has(key)) return;
+  if (aiWarned.has(key) && key !== "filtered") return; // 被過濾跟這句話有關，每次都說；其他問題這次開網頁只說一次
   aiWarned.add(key);
   toast(`🤖 ${AI_MSG[key] || "AI 說書暫時連不上"}，這次先用內建故事（行動點照常計算）`, "sys");
 }
@@ -1030,7 +1034,12 @@ async function openFriends() {
 async function loadFriends() {
   $("frTable").innerHTML = '<tr><td class="sub">讀取中……</td></tr>';
   let data;
-  try { data = await Account.friends.list(); } catch (e) { $("frMsg").textContent = "⚠️ " + e.message; return; }
+  try { data = await Account.friends.list(); } catch (e) {
+    $("frTable").innerHTML = ""; $("frPending").innerHTML = "";
+    $("frMsg").textContent = "⚠️ " + e.message;
+    if (e.expired) $("frTable").innerHTML = '<tr><td><button class="relogin-btn" data-relogin>🔑 重新登入</button></td></tr>';
+    return;
+  }
   const u = Account.user;
   // 邀請
   const who = (x, btns, noPhoto) => `<div class="who"><span class="av">${Account.avatarHTML(x.profile, x.username, { noPhoto })}</span><b>${esc(x.profile ? x.profile.nickname : x.username)}</b><span class="sub">@${esc(x.username)}</span><div class="btns">${btns}</div></div>`;
@@ -1105,6 +1114,15 @@ $("editMeBtn").onclick = () => Account.editProfile();
 $("logoutBtn").onclick = () => Account.logout();
 Account.onProfile = () => { renderMe(); render(); addLog(`✏️ 角色已更新：${myAvatar()} ${Account.user.profile.nickname}`, "sys"); };
 Account.onSync = (ok, msg) => { if (!ok) toast("☁️ 雲端同步失敗：" + msg + "（資料先存在這台電腦）", "bad"); };
+// 登入失效：畫面最上面留一條提示（不會自己消失），按一下重新登入；進度已經先存在這台電腦
+Account.onExpired = () => {
+  if (document.getElementById("expiredBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "expiredBar"; bar.className = "expired-bar"; bar.setAttribute("role", "alert");
+  bar.innerHTML = '🔒 登入已失效（可能在別的裝置改了密碼、重設了密碼，或按了「登出所有裝置」）。<button class="relogin-btn" data-relogin>重新登入</button>';
+  document.body.appendChild(bar);
+};
+document.addEventListener("click", (e) => { if (e.target.closest("[data-relogin]")) Account.logout(); });
 // 伺服器發現不合理的存檔（例如用主控台改數值），已經在雲端修正；重新整理後會套用雲端版本
 let adjustWarned = false;
 Account.onAdjust = (notes) => {
@@ -1340,6 +1358,7 @@ Account.start(({ user, data }) => {
   if (fresh || !S.log.length) { if (!S.log.length) intro(); }
   drawLog(); render(); saveAll();
   toast(`👋 歡迎${fresh ? "" : "回來"}，${user.profile.nickname}！`, "sys");
+  if (Account.recovered) setTimeout(() => toast(`☁️ 這台電腦有 ${Account.recovered} 份還沒上傳的進度，已經補傳到雲端`, "good"), 900);
   // 第一次進遊戲：打開新手教學
   let seen = false; try { seen = !!localStorage.getItem(TU_KEY()); } catch (e) {}
   if (!seen) setTimeout(() => openTutorial(0), 400);

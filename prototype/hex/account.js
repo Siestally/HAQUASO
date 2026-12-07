@@ -74,6 +74,7 @@
   // ---------- 呼叫後端 ----------
   // 登入狀態放在 HttpOnly Cookie，瀏覽器會自動帶上，JavaScript 碰不到 token
   let legacyToken = null; // 只有從舊版升級的那一次會用到
+  const EXPIRED_MSG = "登入已失效，請重新登入（可能在別的裝置改了密碼、重設了密碼，或按了「登出所有裝置」）";
   async function api(path, method = "GET", body, keepalive) {
     const text = body ? JSON.stringify(body) : undefined;
     const res = await fetch(path, {
@@ -84,6 +85,11 @@
     });
     let data = {};
     try { data = await res.json(); } catch (e) { throw new Error("伺服器沒有回應 JSON"); }
+    // 已經登入的帳號突然被說「沒登入」：登入失效了（別的裝置改了密碼、按了「登出所有裝置」、帳號被刪除，或伺服器資料被重設）
+    if (res.status === 401 && A.mode === "cloud" && A.user && !A.user.guest && !/\/api\/auth\/(login|register|forgot|reset|appeal|logout)/.test(path)) {
+      if (!A.expired) { A.expired = true; A.onExpired && A.onExpired(); }
+      throw Object.assign(new Error(EXPIRED_MSG), { status: 401, expired: true });
+    }
     if (!res.ok) throw Object.assign(new Error(data.error || "發生錯誤"), { status: res.status });
     return data;
   }
@@ -275,9 +281,29 @@
     if (A.mode !== "cloud" || A.user.guest) return cached;
     try {
       const d = await api("/api/data");
-      return { games: { ...cached.games, ...(d.games || {}) }, records: d.records && d.records.length ? d.records : cached.records };
+      const cloudGames = d.games || {}, games = { ...cached.games, ...cloudGames }, newer = {};
+      // 這台電腦的存檔比雲端還新（例如登入失效那段時間玩的）：用這台的，並補傳上去
+      for (const [slot, g] of Object.entries(cached.games)) if (cloudGames[slot] && ahead(g, cloudGames[slot])) { games[slot] = g; newer[slot] = g; }
+      const cloudRec = d.records || [];
+      let records = cloudRec.length ? cloudRec : cached.records;
+      const ids = new Set(cloudRec.map((r) => r.id)), recent = Date.now() - 2 * 86400e3;
+      const extra = (cached.records || []).filter((r) => r && r.id && !ids.has(r.id) && r.ts > recent); // 只補最近兩天、雲端沒有的回報
+      if (extra.length) records = [...cloudRec, ...extra].sort((a, b) => a.ts - b.ts);
+      if (Object.keys(newer).length || extra.length) {
+        setTimeout(() => A.save({ ...(extra.length ? { records } : {}), ...(Object.keys(newer).length ? { games: newer } : {}) }), 0);
+        A.recovered = extra.length + Object.keys(newer).length;
+      }
+      return { games, records };
     } catch (e) { return cached; }
   };
+  // 比較兩份存檔誰的進度比較多（日期 → 輪數 → 破關 → 樓層 → 行動次數）；只有這台電腦「明確比較新」才用它
+  const progressKey = (g) => [String(g.date || ""), g.run || 0, g.clears || 0, g.won ? 1 : 0, g.floor || 0, (g.stepsUsed || 0) + (g.reports || 0) + (g.battlesWon || 0) + (g.battlesLost || 0)];
+  function ahead(a, b) {
+    if (!a || !b) return false;
+    const x = progressKey(a), y = progressKey(b);
+    for (let i = 0; i < x.length; i++) { if (x[i] > y[i]) return true; if (x[i] < y[i]) return false; }
+    return false;
+  }
   // 存資料：part = { games?: { 欄位: 狀態 }, records?: [...], summary?: {...} }
   // 本機：0.3 秒內的多次存檔合併成一次寫入；雲端的節奏見下面
   let timer = null, timerAt = 0, pending = {}, localTimer = null, localPending = {};
@@ -317,7 +343,8 @@
       A.onSync && A.onSync(true);
       if (r && r.adjusted && r.adjusted.length) A.onAdjust && A.onAdjust(r.adjusted); // 伺服器修正了不合理的資料
     } catch (e) {
-      if (e.status === 401) A.onSync && A.onSync(false, "登入已失效（可能在別的裝置按了「登出所有裝置」），請重新整理後登入");
+      if (e.expired) return; // 上面已經跳出「登入已失效」的提示了
+      if (e.status === 401) A.onSync && A.onSync(false, EXPIRED_MSG);
       else A.onSync && A.onSync(false, e.message);
     }
   }

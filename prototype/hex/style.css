@@ -868,3 +868,10 @@ button.danger:hover { background: #3a1c26; }
 .cine-skip { color: rgba(255,255,255,.7); }
 .site-legal a:focus-visible, .ac-legal a:focus-visible { outline-offset: 1px; }
 .rune:focus { outline: none; } .rune:focus-visible polygon { stroke: var(--focus); stroke-width: 3; }
+
+/* 登入失效的提示條 */
+.expired-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: #4a1d2c; border-bottom: 1px solid #9b3b55; color: #ffe4ea; font-size: 14px; text-align: center; }
+.relogin-btn { background: #f472b6; color: #2a0a17; border: 0; border-radius: 8px; padding: 6px 14px; font-weight: 700; cursor: pointer; }
+.relogin-btn:hover { filter: brightness(1.1); }
+.relogin-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

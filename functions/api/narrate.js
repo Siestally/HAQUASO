@@ -110,12 +110,30 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "OpenAI 回傳錯誤", code: aiRes.status === 429 ? "quota" : aiRes.status === 401 ? "key" : "upstream", status: aiRes.status, detail: detail.slice(0, 300) }, 502);
   }
 
-  let r;
+  let data;
   try {
-    const data = await aiRes.json();
-    r = JSON.parse(data.choices[0].message.content);
+    data = await aiRes.json();
   } catch {
     return json({ error: "AI 回傳的格式無法解析", code: "parse" }, 502);
+  }
+  const choice = (data && data.choices && data.choices[0]) || {};
+  const msg = choice.message || {};
+  // 內容過濾／AI 拒絕改寫：不是錯誤，前端會改用內建故事，行動點照常
+  if (choice.finish_reason === "content_filter" || msg.refusal) {
+    return json({ error: "AI 不方便改寫這句", code: "filtered" }, 422);
+  }
+  // 字數爆掉被截斷，JSON 不完整
+  if (choice.finish_reason === "length") {
+    return json({ error: "AI 回應被截斷", code: "parse" }, 502);
+  }
+  let r;
+  try {
+    r = JSON.parse(msg.content);
+  } catch {
+    return json({ error: "AI 回傳的格式無法解析", code: "parse" }, 502);
+  }
+  if (!r || typeof r !== "object" || Array.isArray(r)) {
+    return json({ error: "AI 回傳的內容不完整", code: "parse" }, 502);
   }
 
   // 伺服器端把數值夾在合理範圍，AI 亂給也不會壞掉

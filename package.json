@@ -1,0 +1,12 @@
+{
+  "name": "daily-voyage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "日常星航 Daily Voyage：一般伺服器版（Node.js）。Cloudflare Pages 版不需要這個檔案也能跑。",
+  "scripts": {
+    "start": "node server/index.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "//": "讓一般伺服器版（Node.js）把 functions/ 裡的 .js 當成 ES module 讀；Cloudflare Pages 本來就這樣讀，不受影響。",
+  "type": "module",
+  "private": true
+}

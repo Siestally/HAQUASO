@@ -1,0 +1,16 @@
+# 日常星航｜一般伺服器版
+#   啟動：docker compose up -d --build
+#   看紀錄：docker compose logs -f
+#   停止：docker compose down（資料留在 volume 裡，不會不見）
+services:
+  daily-voyage:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    volumes:
+      - daily-voyage-data:/data
+volumes:
+  daily-voyage-data:
