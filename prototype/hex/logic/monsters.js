@@ -63,6 +63,8 @@ function makeEnemy(S, id, uid) {
 }
 function makeWave(S, kind) {
   const f = S.floor;
+  // 新手練習關（tutorial.js）：固定兩隻比較弱的史萊姆，讓新玩家一定打得贏
+  if (S.practice) return ["slime", "slime"].map((id, i) => { const e = makeEnemy(S, id, i); e.hp = e.maxHp = 14; e.atk = 3; return e; });
   let ids;
   if (kind === "boss") ids = ["dragon"];
   else if (kind === "secret") ids = ["sloth"];

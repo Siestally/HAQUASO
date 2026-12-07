@@ -122,6 +122,8 @@ function rarityWeight(S, r, opts) {
   return ([0, 3, 2, 1, (f === 0 ? 0.15 : 0.45) * boost, (f === 0 ? 0 : f === 1 ? 0.06 : 0.18) * boost, 0][r]) || 0;
 }
 function offerUpgrades(S, opts = {}) {
+  // 新手練習關：固定的三選一，用來介紹技能流派（雷擊 + 重擊 = 寒霜）
+  if (S.practice) { S.pendingUpgrade = ["sk:smite", "up:atk", "sk:venom"]; return; }
   const ups = DV.UPGRADES.filter((u) => (S.p.upgrades[u.id] || 0) < u.max).map((u) => "up:" + u.id);
   const sks = unownedSkills(S);
   const out = [];

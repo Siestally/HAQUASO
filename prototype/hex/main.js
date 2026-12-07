@@ -190,8 +190,8 @@ function renderBattle(hitUids = []) {
   if (!open) return;
   $("battleBox").classList.toggle("boss", b.kind === "boss");
   $("battleBox").classList.toggle("secret", b.kind === "secret");
-  $("bKind").textContent = (S.sandbox ? "🛠️ 試打（不會存檔）・" : "") + KIND_LABEL[b.kind];
-  $("bFlee").textContent = S.sandbox ? "🛠️ 結束試打" : "🏃 撤退";
+  $("bKind").textContent = (S.practice ? "🎮 練習・" : S.sandbox ? "🛠️ 試打（不會存檔）・" : "") + KIND_LABEL[b.kind];
+  $("bFlee").textContent = S.sandbox && !S.practice ? "🛠️ 結束試打" : "🏃 撤退";
   $("bRound").textContent = `第 ${b.round} 回合`;
 
   if (!S.sandbox && oathUsedToday()) b.dailyUsed = true; // 星誓爆裂：現實時間每天一次（管理員試打不算）
@@ -502,6 +502,7 @@ const REPORT_COOLDOWN = 2500, DAY_REPORTS = 30, DAY_MINUTES = 1440;
 let lastReportAt = 0;
 async function report(text, catOverride, minOverride) {
   text = text.trim(); if (!text) return;
+  if (S.practice) return practiceReport(text, catOverride || selCat || G.guessCategory(text), Math.round(minOverride || +$("minutes").value)); // 新手練習關（tutorial.js）
   if (S.sandbox) { toast("🛠️ 試打中不能回報，先按「結束試打」吧。", "bad"); return; }
   const wait = REPORT_COOLDOWN - (Date.now() - lastReportAt);
   if (wait > 0) { toast(`⏳ 慢一點～ ${Math.ceil(wait / 1000)} 秒後再回報`, "bad"); return; }
@@ -890,7 +891,7 @@ document.addEventListener("keydown", (e) => {
 });
 $("skillRow").addEventListener("click", (e) => { const b = e.target.closest(".skill"); if (b && !b.disabled) useSkill(b.dataset.skill); });
 $("bPotion").onclick = () => { if (FX.busy) return; const m = G.usePotion(S); if (m) { FX.potion(30); render(); } };
-$("bFlee").onclick = () => { if (FX.busy) return; if (S.sandbox && typeof endSandbox === "function") return endSandbox(); const kind = S.battle && S.battle.kind; const m = G.flee(S); if (m) { FX.sound("dodge"); addLog(m); eggBattleEnd({ result: "flee" }, kind); render(); } };
+$("bFlee").onclick = () => { if (FX.busy) return; if (S.sandbox && !S.practice && typeof endSandbox === "function") return endSandbox(); const kind = S.battle && S.battle.kind; const m = G.flee(S); if (m) { FX.sound("dodge"); addLog(m); eggBattleEnd({ result: "flee" }, kind); render(); } };
 $("upGrid").addEventListener("click", (e) => {
   const b = e.target.closest(".up-card"); if (!b) return;
   const nextFloor = S.afterUpgrade === "nextFloor";
@@ -1197,7 +1198,7 @@ function renderInfo() {
 }
 
 // ================= 新手教學 =================
-// 第一次進遊戲自動打開（每個帳號在每台電腦各一次），之後可以按上方的「📖 教學」再看
+// 圖文說明（7 頁）。第一次進遊戲現在改成互動練習關（tutorial.js），這些頁面從練習關的提示框打開
 const TU_KEY = () => `dv-tutorial-done:${Account.user ? Account.user.username : "guest"}`;
 let tuPage = 0;
 function tuHex(type, opts = {}) {
@@ -1337,7 +1338,7 @@ function tutorialStep(d) {
   if (tuPage + d >= n) return closeTutorial();
   tuPage = Math.max(0, tuPage + d); renderTutorial();
 }
-$("tutorialBtn").onclick = () => openTutorial(0);
+$("tutorialBtn").onclick = () => openPractice(); // 互動練習關；圖文說明可以從練習關的提示框打開
 $("tuNext").onclick = () => tutorialStep(1);
 $("tuPrev").onclick = () => tutorialStep(-1);
 $("tuSkip").onclick = closeTutorial;
@@ -1376,5 +1377,5 @@ Account.start(({ user, data }) => {
   if (Account.recovered) setTimeout(() => toast(`☁️ 這台電腦有 ${Account.recovered} 份還沒上傳的進度，已經補傳到雲端`, "good"), 900);
   // 第一次進遊戲：打開新手教學
   let seen = false; try { seen = !!localStorage.getItem(TU_KEY()); } catch (e) {}
-  if (!seen) setTimeout(() => openTutorial(0), 400);
+  if (!seen) setTimeout(() => openPractice(), 400); // 互動練習關（tutorial.js）
 });

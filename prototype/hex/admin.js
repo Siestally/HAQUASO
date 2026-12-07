@@ -51,7 +51,7 @@ function endSandbox() {
 }
 // 戰鬥結束時（main.js 的 handleBattleResult、撤退按鈕會呼叫）
 function adminBattleEnd() {
-  if (S.sandbox && !S.battle) { endSandbox(); return true; }
+  if (S.sandbox && !S.practice && !S.battle) { endSandbox(); return true; } // 新手練習關不算試打
   return false;
 }
 

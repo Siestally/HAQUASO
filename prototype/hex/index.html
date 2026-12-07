@@ -239,6 +239,13 @@
   </div>
 </div>
 
+<!-- ============ 互動練習關的提示框（tutorial.js） ============ -->
+<div class="coach" id="coach" hidden role="dialog" aria-live="polite" aria-labelledby="coachText">
+  <div class="coach-top"><span class="coach-step" id="coachStep"></span><button type="button" class="coach-skip" id="coachSkip">跳過練習</button></div>
+  <div class="coach-text" id="coachText"></div>
+  <div class="coach-btns" id="coachBtns"></div>
+</div>
+
 <div class="modal" id="battleModal">
   <div class="battle panel" id="battleBox">
     <div class="b-head">
@@ -544,5 +551,6 @@
 <script src="main.js"></script>
 <script src="egg-ui.js"></script>
 <script src="admin.js"></script>
+<script src="tutorial.js"></script>
 </body>
 </html>
