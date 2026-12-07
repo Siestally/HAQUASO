@@ -19,6 +19,8 @@ const RAR = G.RARITY.map((r) => r.name); // 基本、普通、稀有、史詩、
 // 技能等級小標籤：Lv1 不顯示
 const lvTag = (id) => { const lv = G.skillLv(S.p, id); return lv > 1 ? `<span class="lv lv-${lv}">Lv${lv}</span>` : ""; };
 const schTag = (s) => { const x = s && G.SCHOOL[s.school]; return x ? `<span class="sch" data-sch="${x.id}">${x.emoji} ${x.name}</span>` : ""; };
+// 菁英詞綴光環的顏色（只有畫面用，見 style.css 的 .enemy.elite）
+const AFFIX_COL = { berserk: "#ef4444", armored: "#a8a29e", regen: "#f472b6", split: "#a3e635", vampiric: "#dc2626", thorns: "#4ade80", swift: "#67e8f9", corrode: "#bef264" };
 // 技能欄裡各流派的狀態：[{ x, n, tier }]，只列出裝了至少 1 個的
 const schoolStatus = (loadout) => G.SCHOOLS.map((x) => { const n = G.schoolCount(loadout, x.id); return { x, n, tier: G.tierFor(S.p, n) }; }).filter((o) => o.n > 0);
 const schoolLine = (o) => `${o.x.emoji} ${o.x.name} ×${o.n}${o.tier ? `：${o.x.tiers[o.tier - 1]}` : "（再 1 個啟動：" + o.x.tiers[0] + "）"}`;
@@ -212,6 +214,10 @@ function renderBattle(hitUids = []) {
     else if (e.uid === target) cls.push("target");
     else if (!valid.has(e.uid)) cls.push("untargetable");
     if (warn) cls.push("danger");
+    // 菁英詞綴光環（純視覺）：用詞綴顏色畫一圈會轉的光邊；特效關閉就不畫、簡潔模式不轉
+    const fxLv = (window.FX && FX.settings.fx) || "high", affCol = e.alive && fxLv !== "off" ? (e.affix || []).map((a) => AFFIX_COL[a]).filter(Boolean) : [];
+    if (affCol.length) cls.push("elite", ...(fxLv === "low" ? ["still"] : []));
+    const affStyle = affCol.length ? ` style="--a1:${affCol[0]};--a2:${affCol[1] || affCol[0]}"` : "";
     const badges = (e.affix || []).filter(() => e.alive).map((a) => `<span class="badge affix" title="${esc(G.AFFIXES[a].desc)}">${G.AFFIXES[a].emoji} ${G.AFFIXES[a].name}</span>`); // 菁英詞綴
     if (e.lazy && e.alive) badges.push('<span class="badge lazy">💤 躺平結界 -90%</span>');
     if (e.taunt && e.alive) badges.push('<span class="badge taunt">🗿 嘲諷</span>');
@@ -224,7 +230,7 @@ function renderBattle(hitUids = []) {
     if (e.dodge && e.alive) badges.push(`<span class="badge">👤 閃避 ${Math.round(e.dodge * 100)}%</span>`);
     if (e.reflect && e.alive) badges.push(`<span class="badge">🪞 反彈 ${Math.round(e.reflect * 100)}%</span>`);
     const elabel = `${e.name}，生命 ${e.hp}／${e.maxHp}${e.uid === target ? "，目前的目標" : ""}${!e.alive ? "，已倒下" : ""}`;
-    return `<div class="${cls.join(" ")}" data-uid="${e.uid}" title="${esc(e.desc + (e.affix && e.affix.length ? "\n" + e.affix.map((x) => `${G.AFFIXES[x].emoji} ${G.AFFIXES[x].name}：${G.AFFIXES[x].desc}`).join("\n") : ""))}" role="button" aria-label="${esc(elabel)}"${e.alive && valid.has(e.uid) ? ' tabindex="0"' : ""} aria-pressed="${e.uid === target}">
+    return `<div class="${cls.join(" ")}"${affStyle} data-uid="${e.uid}" title="${esc(e.desc + (e.affix && e.affix.length ? "\n" + e.affix.map((x) => `${G.AFFIXES[x].emoji} ${G.AFFIXES[x].name}：${G.AFFIXES[x].desc}`).join("\n") : ""))}" role="button" aria-label="${esc(elabel)}"${e.alive && valid.has(e.uid) ? ' tabindex="0"' : ""} aria-pressed="${e.uid === target}">
       <span class="e-info">ⓘ</span>
       <div class="e-emoji ${hitUids.includes(e.uid) ? "hit" : ""}">${e.emoji}</div>
       <div class="e-name">${esc(e.name)}</div>

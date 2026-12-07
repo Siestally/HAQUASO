@@ -393,6 +393,43 @@
       c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(t / 12 - Math.PI / 2) * r * 0.5, Math.sin(t / 12 - Math.PI / 2) * r * 0.5); c.stroke();
     } });
   }
+  // ---- Boss 招式預兆：紅色警示圈（外圈虛線慢轉、四個三角形往內縮、中間閃驚嘆號） ----
+  function warnCircle(x, y, o = {}) {
+    const r = o.r || 58, col = o.color || "#fb7185";
+    return add({ dur: o.dur || 1100, delay: o.delay, draw(c, p, age) {
+      const a = (p < 0.12 ? p / 0.12 : p > 0.8 ? 1 - (p - 0.8) / 0.2 : 1) * (0.75 + 0.25 * Math.sin(age / 70));
+      const rr = r * (1.25 - 0.25 * ease(p / 0.5));
+      c.translate(x, y); c.globalCompositeOperation = "lighter"; c.globalAlpha = a; c.strokeStyle = col; c.fillStyle = col;
+      c.save(); c.rotate(age / 900); c.setLineDash([10, 7]); c.lineWidth = 3; c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke(); c.restore();
+      c.lineWidth = 1.4; c.globalAlpha = a * 0.6; c.beginPath(); c.arc(0, 0, rr * 0.8, 0, TAU); c.stroke();
+      c.globalAlpha = a;
+      for (let i = 0; i < 4; i++) { // 四個箭頭從外面往目標收攏
+        const an = (i * TAU) / 4 + Math.PI / 4 - age / 1400, d = rr + 14 - 10 * ease(p / 0.6);
+        c.save(); c.rotate(an); c.translate(d, 0); c.beginPath(); c.moveTo(-7, 0); c.lineTo(5, -6); c.lineTo(5, 6); c.closePath(); c.fill(); c.restore();
+      }
+      if (hi()) { c.globalAlpha = a * 0.22; c.drawImage(sprite(col), -rr, -rr, rr * 2, rr * 2); }
+      if (Math.floor(age / 160) % 2 === 0) { // 驚嘆號（一閃一閃）
+        c.globalAlpha = a; c.globalCompositeOperation = "source-over"; c.font = "900 22px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        c.lineWidth = 4; c.strokeStyle = "#1a0006"; c.strokeText("!", 0, -rr - 14); c.fillText("!", 0, -rr - 14);
+      }
+    } });
+  }
+  // ---- 流派施法光：依流派上色的小光圈；技能 Lv3 時腳下多一個流派色的魔法陣 ----
+  const SCHOOL_STAR = { fire: 5, frost: 6, venom: 5, shadow: 6, guard: 6, star: 5 };
+  function schoolOf(id) {
+    const D = window.DV, s = D && D.SKILLS && D.SKILLS[id], x = s && D.SCHOOL && D.SCHOOL[s.school];
+    return x ? { id: x.id, color: x.color } : null;
+  }
+  function castFlourish(me, id, lv, dur) {
+    const sc = schoolOf(id); if (!sc) return;
+    const col = sc.color;
+    ring(me.x, me.y + 22, { r0: 6, r1: hi() ? 46 : 34, w: 3, color: col, flat: 0.35, dur: 380 });
+    burst(me.x, me.y + 18, { n: hi() ? 8 : 3, color: [col, "#ffffff"], angle: -Math.PI / 2, spread: 1.4, speed: [40, 120], life: 500, size: [1.2, 2.4], shape: "spark", drag: 2 });
+    if (lv >= 3) {
+      magicCircle(me.x, me.y + 24, { r: 46, color: col, color2: "#ffffff", flat: 0.35, dur: Math.max(700, Math.min(1100, dur || 800)), layers: 2, runes: 16, star: SCHOOL_STAR[sc.id] || 6, spin: 1.2, streakRate: 1 });
+      if (hi()) for (let i = 0; i < 6; i++) { const an = (i / 6) * TAU; particle(me.x + Math.cos(an) * 40, me.y + 24 + Math.sin(an) * 14, { angle: -Math.PI / 2, spread: 0.2, speed: [30, 60], life: 900, size: [4, 5], color: col, shape: "glyph", glyph: glyph(i * 5.3 + 1), fadeIn: true, delay: 120 + i * 40 }); }
+    }
+  }
   function floatText(x, y, text, cls) {
     canvas();
     const s = document.createElement("span");
@@ -651,9 +688,9 @@
     const p = posE(ev.uid); updateEnemyBar(ev);
     snd("hit", { crit: ev.crit, pan: pan(p.x) });
     if (!vis()) return;
-    const col = (cur && cur.def.color) || "#ffffff";
+    const col = (cur && cur.def.color) || "#ffffff", sc = cur && cur.id && schoolOf(cur.id); // 火花混入流派色
     cardFlash(ev.uid, "fx-hit", 260);
-    burst(p.x, p.y, { n: hi() ? (ev.crit ? 24 : 10) : 4, color: [col, "#ffffff"], speed: [80, ev.crit ? 380 : 220], life: 420, size: [1.4, 3], shape: "spark", drag: 3 });
+    burst(p.x, p.y, { n: hi() ? (ev.crit ? 24 : 10) : 4, color: sc ? [col, sc.color, "#ffffff"] : [col, "#ffffff"], speed: [80, ev.crit ? 380 : 220], life: 420, size: [1.4, 3], shape: "spark", drag: 3 });
     if (ev.crit) { ring(p.x, p.y, { r1: hi() ? 70 : 40, w: 5, color: "#ffd166", dur: 380 }); if (hi()) { flash("#fff3c4", 0.1, 150); shake(5, 180); } }
     if (ev.dmg > 0) floatText(p.x, p.y - 26, String(ev.dmg), ev.crit ? "crit" : "");
     else if (ev.blocked > 0) floatText(p.x, p.y - 26, "🛡️" + ev.blocked, "block");
@@ -682,7 +719,7 @@
         break;
       case "pevade": snd("dodge"); if (vis()) { floatText(me.x, me.y - 30, "閃過！", "miss"); add({ dur: 420, draw(c, q) { c.globalAlpha = 0.5 * (1 - q); c.fillStyle = "#a78bfa"; c.beginPath(); c.arc(me.x + 34 * ease(q), me.y, 16, 0, TAU); c.fill(); } }); } break;
       case "breath": snd("breath"); if (vis()) { stream(p.x, p.y, me.x, me.y, { palette: FIRE, dur: 750, spread: 0.3, rate: 7 }); later(() => flash("#ff6a00", 0.2, 300), 500); } break;
-      case "charge": snd("charge", { pan: pan(p.x) }); if (vis()) { aura(p.x, p.y, { r: 34, dur: 800 }); magicCircle(p.x, p.y, { r: 50, color: "#f97316", dur: 800, layers: 1, streaks: false, alpha: 0.7 }); } break;
+      case "charge": snd("charge", { pan: pan(p.x) }); if (vis()) { aura(p.x, p.y, { r: 34, dur: 800 }); magicCircle(p.x, p.y, { r: 50, color: "#f97316", dur: 800, layers: 1, streaks: false, alpha: 0.7 }); warnCircle(p.x, p.y, { r: 56, dur: 1200, delay: 150 }); } break;
       case "boom": snd("boom", { pan: pan(p.x) }); if (vis()) { ring(p.x, p.y, { r1: 110, w: 8, color: "#fde68a" }); burst(p.x, p.y, { n: hi() ? 24 : 8, palette: FIRE, speed: [80, 300], life: 650, size: [4, 10], shape: "soft", grow: 1 }); shake(9, 300); } break;
       case "eheal": updateEnemyBar(ev); snd("holy", { pan: pan(p.x) }); if (vis()) { floatText(p.x, p.y - 26, "+" + ev.v, "heal"); burst(p.x, p.y, { n: hi() ? 10 : 4, color: "#4ade80", angle: -Math.PI / 2, spread: 1, speed: [30, 80], life: 700, size: [3, 5], shape: "plus" }); } break;
       case "eshield": snd("shield", { pan: pan(p.x) }); if (vis()) hexShield(p.x, p.y, { r: 34, color: "#94a3b8", dur: 600 }); break;
@@ -732,7 +769,7 @@
           if (cast && ev.id === "familiarHit") t = Math.max(t, castEnd, hitT);
           const c = ctxFor(ev), cur = { def, c, id: ev.id, start: t };
           cast = cur;
-          at(t, () => { if (vis()) safe(() => def.run(c)); });
+          at(t, () => { if (vis()) { safe(() => castFlourish(c.me, ev.id, ev.lv || 1, def.end)); safe(() => def.run(c)); } });
           if (cined !== ev.id) soundsOf(def, c, ev.id).forEach(([ms, fn]) => at(t + ms * sc, fn)); // 大招演出已經播過聲音了
           hitT = t + def.impact * sc; hitI = 0; lastT = hitT; castEnd = t + (def.end || def.impact + 300) * sc;
           if (ev.id === "familiarHit") t = castEnd;
@@ -901,7 +938,7 @@
     // 給之後做彩蛋 Boss、新技能用的畫圖零件
     _count: () => items.length,
     cinematic,
-    prim: { slash, lineFx, ring, burst, particle, emitter, magicCircle, bolt, projectile, stream, hoverBlade, flyBlade, flash, shake, hexShield, pillar, aura, clock, floatText },
+    prim: { slash, lineFx, ring, burst, particle, emitter, magicCircle, bolt, projectile, stream, hoverBlade, flyBlade, flash, shake, hexShield, pillar, aura, clock, floatText, warnCircle, castFlourish },
     CAST,
   };
 
@@ -926,7 +963,7 @@
     const st = $("pvStage").getBoundingClientRect();
     snap = { enemies: { demo: { ...fake.t, el: $("pvTarget"), alive: true } }, me: fake.me, box: st };
     const def = CAST[id] || CAST._default, sc = hi() ? 1 : 0.6, c = { me: fake.me, t: fake.t, tE: snap.enemies.demo, all: [snap.enemies.demo], center: fake.t };
-    if (vis()) safe(() => def.run(c));
+    if (vis()) { safe(() => castFlourish(c.me, id, 1, def.end)); safe(() => def.run(c)); }
     soundsOf(def, c, id).forEach(([ms, fn]) => later(fn, ms * sc));
     const n = DEMO_HITS[id] || (["shield", "fortress", "heal", "enchant"].includes(id) ? 0 : 1);
     for (let i = 0; i < n; i++) {

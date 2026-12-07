@@ -600,6 +600,23 @@ button.danger:hover { background: #3a1c26; }
 .enemy.fx-lunge { animation: fxLunge .4s ease; }
 @keyframes fxLunge { 40% { transform: translateY(16px) scale(1.06); } }
 .enemy .bar > div { transition: width .25s ease; }
+/* 菁英詞綴光環：兩種詞綴顏色的光邊繞著卡片轉，怪物本身也發光（顏色在 main.js 的 AFFIX_COL） */
+@property --affAng { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.enemy.elite::before { content: ""; position: absolute; inset: -4px; border-radius: 15px; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--affAng), var(--a1), transparent 25%, var(--a2) 50%, transparent 75%, var(--a1));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: affSpin 3.2s linear infinite; }
+@keyframes affSpin { to { --affAng: 360deg; } }
+.enemy.elite .e-emoji { filter: drop-shadow(0 0 6px var(--a1)); animation: affGlow 1.8s ease-in-out infinite alternate; }
+.enemy.elite .e-emoji.hit { animation: shake .3s; }
+@keyframes affGlow { to { filter: drop-shadow(0 0 12px var(--a2)); } }
+.enemy.elite.still::before, .enemy.elite.still .e-emoji { animation: none; }
+/* Boss 蓄力完成：怪物身上一圈紅色虛線警示環（跟 fx.js 的 warnCircle 同一套樣子） */
+.enemy.danger .e-emoji { position: relative; }
+.enemy.danger .e-emoji::after { content: ""; position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+  border: 2px dashed #fb7185; box-shadow: 0 0 10px #fb718566, inset 0 0 10px #fb718544; pointer-events: none; animation: warnSpin 2.4s linear infinite; }
+@keyframes warnSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .enemy.elite::before, .enemy.elite .e-emoji, .enemy.danger .e-emoji::after, .enemy.danger { animation: none; } }
 #bHpFill { transition: width .25s ease; }
 .battle.fx-gray { filter: grayscale(.85) brightness(.9); transition: filter .2s; }
 .battle.fx-busy .skill-row, .battle.fx-busy #bPotion, .battle.fx-busy #bFlee { opacity: .55; pointer-events: none; }

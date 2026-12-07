@@ -174,7 +174,7 @@ function playerAct(S, skill, targetUid) {
     const ts = validTargets(S, skill);
     t = ts.find((e) => e.uid === targetUid) || ts[0];
   }
-  fx({ k: "cast", id: skill, uid: t ? t.uid : null, mp: p.mp, mpMax: p.maxMp });
+  fx({ k: "cast", id: skill, uid: t ? t.uid : null, mp: p.mp, mpMax: p.maxMp, lv: DV.skillLv(p, skill) }); // lv：特效用（Lv3 魔法陣）
   b.casting = skill; // 讓 dealTo 知道是哪個流派的技能
   s.use(S, t, log);
   if (lv3 === "venom") { const ps = alive(b).filter((e) => e.poison > 0); ps.forEach((e) => { e.poison += 2; }); if (ps.length) log.push("  🐍 劇毒精通：中毒的敵人毒性 +2"); }
