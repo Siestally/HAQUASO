@@ -22,7 +22,7 @@ const TYPES = {
   rest:   { icon: "⛲", name: "休息",   desc: "回復 50% 生命。",                         fill: "#16323f", stroke: "#2f6f86" },
   shop:   { icon: "🛒", name: "商店",   desc: "用金幣購買補給，可以重複光顧。",          fill: "#18372b", stroke: "#2f7a5a" },
   empty:  { icon: "",   name: "空地",   desc: "安靜的星塵，什麼都沒有。",                fill: "#1f1a34", stroke: "#3a3156" },
-  portal: { icon: "🌀", name: "傳送門", desc: "守門的怪物擊敗後，前往下一層。",          fill: "#2a1f5a", stroke: "#7c6ae0" },
+  portal: { icon: "🌀", name: "傳送門", desc: "有守門 Boss 擋著。打倒它，前往下一層。",          fill: "#2a1f5a", stroke: "#7c6ae0" },
   boss:   { icon: "🐉", name: "拖延巨龍", desc: "最終 Boss。打倒它就是這趟冒險的終點。",  fill: "#4a2410", stroke: "#f97316" },
   sword:  { icon: "🗡️", name: "石中劍", desc: "插在石頭裡的劍。據說只有守住誓約的人，才拔得出來。", fill: "#3a3010", stroke: "#facc15" },
 };

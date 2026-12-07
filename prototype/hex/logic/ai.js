@@ -41,7 +41,7 @@ function aiContext(S) {
       if (!e.alive || e.stun > 0) return 0;
       const ch = DV.effectChance(base, p.effHit, e.res);
       let v = ch * DV.estimate(S, e) * 1.3;
-      if (e.id === "dragon" && e.phase === 2) v += ch * 40;
+      if (DV.isPrep(e) && e.phase === 2) v += ch * 40; // 會蓄力的 Boss：打斷大招
       return v;
     },
     shieldVal: (amt) => Math.min(amt, incoming) * (c.danger > 0.5 ? 2.2 : c.danger > 0.3 ? 1.5 : 0.7),
@@ -53,7 +53,7 @@ function aiBattle(S) {
   const b = S.battle, p = S.p;
   if (p.hp < p.maxHp * 0.35 && p.potions > 0) DV.usePotion(S);
   const c = aiContext(S);
-  const dragon = c.al.find((e) => e.id === "dragon");
+  const dragon = c.al.find((e) => DV.isPrep(e)); // 巨龍和守門 Boss
   let best = null, bestV = -1e9;
   for (const id of DV.usableSkills(S)) {
     if (!DV.canUse(S, id)) continue;

@@ -22,6 +22,8 @@ function startBattle(S, hexKey, kind) {
   const aff = enemies.filter((e) => e.affix && e.affix.length);
   if (aff.length) b.log.push(`💀 菁英詞綴：${aff.map((e) => `${e.name}（${e.affix.map((a) => DV.AFFIXES[a].emoji + DV.AFFIXES[a].name).join("、")}）`).join("；")}`);
   if (kind === "boss") b.log.push("🐉 拖延巨龍：「再滑五分鐘就好……你明明也這麼想的，對吧？」");
+  if (kind === "portal" && enemies[0].id === "doom") b.log.push("📱 無盡滑動：「下一則會更好看喔……再一則就好。」");
+  if (kind === "portal" && enemies[0].id === "mist") b.log.push("🌫️ 分心迷霧：「剛剛要做什麼來著？……不重要，對吧？」");
   if (kind === "secret") {
     b.log.push("🦥 怠惰：「……好麻煩。你就不能明天再來嗎？」");
     b.log.push("🛡️ 躺平結界：怠惰受到的傷害只剩 10%。撐過兩回合，你的影子就會甦醒。");
@@ -67,7 +69,7 @@ function tryStun(S, e, base, log) {
   if (DV.chance(S, effectChance(Math.min(1, base + mastery), S.p.effHit + (frost ? 0.2 : 0), e.res))) {
     e.stun = 1;
     if (frost >= 2) e.vuln = Math.max(e.vuln || 0, 2); // 寒霜第 2 階：凍傷 = 易傷 2 回合
-    if (e.id === "dragon" && e.phase === 2) { e.phase = 0; log.push("  💫 巨龍被打暈，蓄力被打斷了！"); }
+    if (DV.isPrep(e) && e.phase === 2) { e.phase = 0; log.push(`  💫 ${e.name}被打暈，蓄力被打斷了！`); }
     else log.push(`  💫 ${e.name} 暈眩了！`);
     fx({ k: "stun", uid: e.uid });
     return true;
@@ -257,7 +259,7 @@ function enemyPhase(S, log) {
       if (e.hp <= 0) { killEnemy(S, e, log); continue; }
     }
     if (DV.hasAffix(e, "regen") && e.hp < e.maxHp && !(e.poison > 0)) { const h = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * 0.08))); e.hp += h; log.push(`💗 ${e.emoji}${e.name} 再生 +${h}`); fx({ k: "eheal", uid: e.uid, from: e.uid, v: h, hp: e.hp, max: e.maxHp }); }
-    if (e.stun > 0) { e.stun--; if (e.id === "dragon") e.phase = 0; log.push(`💫 ${e.emoji}${e.name} 暈眩中，無法行動`); decay(e); continue; }
+    if (e.stun > 0) { e.stun--; if (DV.isPrep(e)) e.phase = 0; log.push(`💫 ${e.emoji}${e.name} 暈眩中，無法行動`); decay(e); continue; }
     fx({ k: "act", uid: e.uid, id: e.id, phase: e.phase });
     DV.enemyAct(S, e, log);
     decay(e);
@@ -283,7 +285,7 @@ function winBattle(S, log) {
   p.hp = Math.min(p.maxHp, p.hp + heal);
   Object.assign(p, DV.battleTemp());
   let drop = "";
-  if (DV.chance(S, b.kind === "elite" ? 0.7 : 0.2)) { p.potions++; drop = "、🧪 藥水"; }
+  if (b.kind === "portal" || DV.chance(S, b.kind === "elite" ? 0.7 : 0.2)) { p.potions++; drop = "、🧪 藥水"; } // 守門 Boss 必掉藥水
   log.push(`🏆 戰鬥勝利！🪙 +${gold}${drop}，回復 ${heal} HP`);
   ddaUpdate(S, "win");
   b.log.push(...log);
@@ -297,7 +299,7 @@ function winBattle(S, log) {
     if (p.skills.includes("umbra")) DV.offerUpgrades(S, { skills: 1, rare: true }); // 已經有暗影了：改給一次高稀有度的三選一
     return { log, result: "win", egg: "umbra" };
   }
-  // 菁英和傳送門守衛：三選一裡至少有一張新技能
+  // 菁英和守門 Boss：三選一裡至少有一張新技能
   DV.offerUpgrades(S, { skills: b.kind === "elite" || b.kind === "portal" ? 1 : 0, rare: b.kind === "elite" || b.kind === "portal" });
   if (b.kind === "portal") S.afterUpgrade = "nextFloor";
   return { log, result: "win" };

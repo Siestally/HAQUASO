@@ -25,7 +25,7 @@ const schoolLine = (o) => `${o.x.emoji} ${o.x.name} ×${o.n}${o.tier ? `：${o.x
 const cdText = (s) => (s.once ? "每場限 1 次" : `冷卻 ${s.cd}`);
 // 特效：戰鬥規則發生的每件事都交給 fx.js（只有按下技能後才會收集）
 window.DV.fx = (ev) => FX.push(ev);
-const KIND_LABEL = { combat: "⚔️ 戰鬥", elite: "💀 菁英戰", portal: "🌀 傳送門守衛", boss: "🐉 最終 Boss", secret: "🌑 禁書庫・真正的元兇" };
+const KIND_LABEL = { combat: "⚔️ 戰鬥", elite: "💀 菁英戰", portal: "🌀 守門 Boss", boss: "🐉 最終 Boss", secret: "🌑 禁書庫・真正的元兇" };
 
 const $ = (id) => document.getElementById(id);
 // 把文字放進 innerHTML 之前一定要先經過 esc()（使用者打的字、AI 寫的故事、好友的名字…）
@@ -190,7 +190,7 @@ function renderBattle(hitUids = []) {
   const open = !!b && !S.pendingUpgrade && !S.won;
   $("battleModal").classList.toggle("open", open);
   if (!open) return;
-  $("battleBox").classList.toggle("boss", b.kind === "boss");
+  $("battleBox").classList.toggle("boss", b.kind === "boss" || b.kind === "portal");
   $("battleBox").classList.toggle("secret", b.kind === "secret");
   $("bKind").textContent = (S.practice ? "🎮 練習・" : S.sandbox ? "🛠️ 試打（不會存檔）・" : "") + KIND_LABEL[b.kind];
   $("bFlee").textContent = S.sandbox && !S.practice ? "🛠️ 結束試打" : "🏃 撤退";
@@ -201,7 +201,7 @@ function renderBattle(hitUids = []) {
   if (target == null || !valid.has(target)) target = [...valid][0];
 
   $("enemies").innerHTML = b.enemies.map((e) => {
-    const warn = e.alive && e.stun === 0 && ((e.id === "dragon" && e.phase === 2) || (e.id === "bomb" && e.fuse <= 1));
+    const warn = e.alive && e.stun === 0 && ((G.isPrep(e) && e.phase === 2) || (e.id === "bomb" && e.fuse <= 1));
     const cls = ["enemy"];
     if (!e.alive) cls.push("dead");
     else if (e.uid === target) cls.push("target");
@@ -250,7 +250,7 @@ function renderBattle(hitUids = []) {
 
   // 情境提示：讓玩家知道「現在不能只按攻擊」
   const alive = G.alive(b);
-  const dragon = alive.find((e) => e.id === "dragon" && e.phase === 2 && e.stun === 0);
+  const dragon = alive.find((e) => G.isPrep(e) && e.phase === 2 && e.stun === 0); // 巨龍、守門 Boss 蓄力完成
   const bomb = alive.find((e) => e.id === "bomb" && e.fuse <= 1);
   const golem = alive.find((e) => e.taunt);
   const shroom = alive.find((e) => e.id === "shroom");
@@ -264,7 +264,7 @@ function renderBattle(hitUids = []) {
   if (sloth && sloth.lazy && !b.umbraAwake) hint = "🛡️ 躺平結界讓傷害只剩 10%……先撐過去！行動兩次後你的影子會甦醒（在現實中回報一件有生產力的事也可以）。";
   else if (sloth && sloth.lazy && b.umbraAwake) { hint = "🌑 暗影已經甦醒！按「🌑 我即是暗影」吞噬躺平結界！"; suggest = "umbra"; }
   else if (sloth) hint = "🦥 結界碎了！真正的怠惰甦醒，攻擊會越來越重——全力打倒它！";
-  else if (dragon) { hint = `🔥 巨龍正在蓄力，下回合要噴火了！${stunNow ? `用「${G.SKILLS[stunNow].name}」把它暈住` : "暈眩技能都不能用，"}${defNow ? `，或用「${G.SKILLS[defNow].name}」擋下來` : ""}！`; suggest = stunNow || defNow; }
+  else if (dragon) { hint = `⚡ ${dragon.name}蓄力完成，下回合要放大招了！${stunNow ? `用「${G.SKILLS[stunNow].name}」把它暈住` : "暈眩技能都不能用，"}${defNow ? `，或用「${G.SKILLS[defNow].name}」擋下來` : ""}！`; suggest = stunNow || defNow; }
   else if (bomb) { hint = "💥 炸彈下回合就會爆炸！趁現在打掉它（會噴 3 點碎片），或架起護盾。"; }
   else if (golem && alive.length > 1) { hint = "🗿 石像正在嘲諷：攻擊和重擊只能打它。火球打全體，不受嘲諷影響。"; }
   else if (shroom && alive.length > 1) { hint = "🍄 蘑菇會一直替隊友補血，最好先解決它。"; }
@@ -653,7 +653,7 @@ function skillCard(k, p, opts = {}) {
   if (!have) {
     const secret = s.rarity >= 4;
     const tag2 = secret ? tag : tag + schTag(s);
-    const why = s.rarity === 6 ? "最高稀有度，不會出現在三選一。據說藏在星域的某個角落……" : `還沒遇見的${RAR[s.rarity]}技能。${s.rarity === 5 ? "只在第二、三層出現，極稀有。" : "第二層以後比較常見。"}菁英和傳送門守衛的機率比較高。`;
+    const why = s.rarity === 6 ? "最高稀有度，不會出現在三選一。據說藏在星域的某個角落……" : `還沒遇見的${RAR[s.rarity]}技能。${s.rarity === 5 ? "只在第二、三層出現，極稀有。" : "第二層以後比較常見。"}菁英和守門 Boss的機率比較高。`;
     return `<div class="sk-card locked" data-r="${s.rarity}"><span class="ico">${secret ? "🔒" : "❔"}</span><span class="nm">${secret ? "？？？" : esc(s.name)} ${tag2}</span><span class="ds">${secret ? why : "還沒學會。打贏戰鬥、開寶箱或在商店買技能卷軸都有機會學到。"}</span></div>`;
   }
   const inner = `<span class="ico">${s.emoji}</span>
@@ -1198,7 +1198,7 @@ function renderInfo() {
       }).join("");
   } else {
     const count = (r) => Object.values(G.SKILLS).filter((s) => !s.basic && s.rarity === r).length;
-    const how = { 1: "到處都很常見。", 2: "常見。", 3: "比較少見。", 4: "第一層很少見，第二層以後比較常見；菁英和傳送門守衛的機率 ×2.5。", 5: "只在第二、三層出現，極稀有；菁英和傳送門守衛的機率 ×2.5。", 6: "最高稀有度。不會出現在三選一，只能在星域的隱藏彩蛋裡得到；拿到之後每一輪都會帶著。" };
+    const how = { 1: "到處都很常見。", 2: "常見。", 3: "比較少見。", 4: "第一層很少見，第二層以後比較常見；菁英和守門 Boss的機率 ×2.5。", 5: "只在第二、三層出現，極稀有；菁英和守門 Boss的機率 ×2.5。", 6: "最高稀有度。不會出現在三選一，只能在星域的隱藏彩蛋裡得到；拿到之後每一輪都會帶著。" };
     html = `<p class="sub">技能分成六種稀有度。越稀有越少出現在三選一，但效果和特效也越華麗。</p><div class="rar-ladder">` +
       [6, 5, 4, 3, 2, 1].map((r) => `<div class="rar-step" data-r="${r}"><span class="nm">${RAR[r]}<small>${G.RARITY[r].en.toUpperCase()}</small></span><span>${how[r]}</span><span class="ct">${r === 6 ? `${count(6)} 種・藏在彩蛋裡` : `${count(r)} 種技能`}</span></div>`).join("") + `</div>`;
   }
@@ -1236,7 +1236,7 @@ function tutorialPages() {
         <span class="chip win">🏆 破關</span>
       </div>
       <ul>
-        <li>星域一共 <b>3 層</b>。每層的 🌀 <b>傳送門藏在星霧裡</b>，要自己探索找出來；打倒守門的怪物就能前往下一層。</li>
+        <li>星域一共 <b>3 層</b>。每層的 🌀 <b>傳送門藏在星霧裡</b>，要自己探索找出來；打倒守門 Boss就能前往下一層。</li>
         <li>第三層最深處是 🐉 <b>拖延巨龍</b>。牠會蓄力噴火，血量剩一半時還會叫來幫手。</li>
         <li>打倒拖延巨龍就是 <b>破關</b> 🏆！</li>
       </ul>
@@ -1271,7 +1271,7 @@ function tutorialPages() {
         ${cell("rest", T.rest.name, "星光泉水，回復 50% 生命。")}
         ${cell("shop", T.shop.name, "用金幣買補給，可以重複光顧。")}
         ${cell("empty", T.empty.name, "什麼都沒有，只是路。")}
-        ${cell("portal", T.portal.name, "藏在星霧裡。打倒守門怪物，前往下一層。")}
+        ${cell("portal", T.portal.name, "藏在星霧裡。打倒守門 Boss，前往下一層。")}
         ${cell("empty", "未探索", "星霧。走近才看得到裡面是什麼。", { fill: "rgba(14,11,26,0.55)", stroke: "#5b5185", icon: "?", color: "#7d72a8", dash: true })}
         ${cell("boss", T.boss.name, "第三層的 Boss。會蓄力噴火，記得用暈眩技能打斷！", { cls: "boss" })}
         ${cell("start", "你", "你現在的位置（用你的角色外觀或照片顯示）。", { icon: myAvatar(), size: 20, stroke: "#ffcc4d", cls: "boss" })}
@@ -1286,7 +1286,7 @@ function tutorialPages() {
       <div class="tu-cols">
         <div class="tu-card"><h3>📚 怎麼獲得新技能？（共 ${Object.values(G.SKILLS).filter((s) => !s.basic).length} 種）</h3><ul>
           <li>打贏戰鬥後的<b>三選一</b>，有機會出現新技能</li>
-          <li>💀 菁英、🌀 傳送門守衛：三選一<b>一定</b>有新技能（還有沒學過的技能時）</li>
+          <li>💀 菁英、🌀 守門 Boss：三選一<b>一定</b>有新技能（還有沒學過的技能時）</li>
           <li>🎁 寶箱的強化水晶</li>
           <li>🛒 📜 技能卷軸（35 金幣，三張都是新技能）</li></ul></div>
         <div class="tu-card"><h3>🎒 技能欄</h3>一開始 <b>${G.BAL.startSlots} 格</b>，最多 <b>${G.BAL.maxSlots} 格</b>（寶箱的「擴充背帶」）。學會的技能比格子多時，按左邊的 🎒 <b>技能配置</b>決定帶哪些上場。</div>

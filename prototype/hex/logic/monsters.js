@@ -23,7 +23,12 @@ const MON = {
   tv:     { name: "追劇電視",     emoji: "📺", hp: 34, atk: 3, res: 0.1,  desc: "每 3 回合召喚一隻小怪（場上最多 4 隻）。先解決它！" },
   vamp:   { name: "能量吸血鬼",   emoji: "🧛", hp: 30, atk: 5, res: 0.1,  desc: "攻擊會吸血（回復傷害的 50%），還會偷走你 2 MP。" },
   shadow: { name: "拖延影子",     emoji: "👤", hp: 22, atk: 6, res: 0,    dodge: 0.35, desc: "35% 機率閃避單體攻擊；範圍技能、中毒閃不掉。" },
-  dragon: { name: "拖延巨龍",     emoji: "🐉", hp: 170, atk: 9, res: 0.25, boss: true, desc: "攻擊 → 蓄力 → 火焰吐息。蓄力後把它暈住可以打斷。血量剩一半時會叫來兩隻蝙蝠。" },
+  // 守門 Boss（第一、二層的傳送門）：prep = 會蓄力的 Boss，phase 0 → 1 → 2（2 = 蓄力完成，下回合放大招；暈住可以打斷）
+  doom:   { name: "無盡滑動",     emoji: "📱", hp: 70, atk: 5, res: 0.25, boss: true, prep: true,
+    desc: "第一層的守門 Boss。攻擊 → 推播轟炸（連打 3 下）→ 蓄力「無限下滑」（重擊並偷走 4 MP）。蓄力時把它暈住可以打斷。血量剩一半時召喚一隻史萊姆。" },
+  mist:   { name: "分心迷霧",     emoji: "🌫️", hp: 100, atk: 6, res: 0.3, boss: true, prep: true,
+    desc: "第二層的守門 Boss。攻擊 → 注意力渙散（讓你虛弱、易傷）→ 蓄力「迷霧吞噬」。蓄力時把它暈住可以打斷。血量剩一半時築起迷霧之牆（一回合的大護盾，穿刺類可以無視），之後每次攻擊都會補一點護盾。" },
+  dragon: { name: "拖延巨龍",     emoji: "🐉", hp: 170, atk: 9, res: 0.25, boss: true, prep: true, desc: "攻擊 → 蓄力 → 火焰吐息。蓄力後把它暈住可以打斷。血量剩一半時會叫來兩隻蝙蝠。" },
   // 彩蛋：禁書庫深處的真正元兇（見 logic/eggs.js）
   sloth:  { name: "怠惰",         emoji: "🦥", hp: 240, atk: 7, res: 0.5, boss: true, lazy: true,
     desc: "真正的元兇。躺平結界：受到的傷害只剩 10%。撐過兩回合（或在現實中回報一件有生產力的事），你的影子就會甦醒。",
@@ -68,17 +73,16 @@ function makeWave(S, kind) {
   let ids;
   if (kind === "boss") ids = ["dragon"];
   else if (kind === "secret") ids = ["sloth"];
-  else if (kind === "portal") ids = DV.pick(S, WAVES.portal[Math.min(f, 1)]);
+  else if (kind === "portal") ids = [f === 0 ? "doom" : "mist"]; // 守門 Boss（舊的守門小怪組合留在 WAVES.portal，目前不用）
   else ids = DV.pick(S, WAVES[kind === "elite" ? "elite" : "combat"][Math.min(f, 2)]);
   const wave = ids.map((id, i) => makeEnemy(S, id, i));
-  // 菁英戰：每隻都有 1 個詞綴（第三層的第一隻有 2 個）；第二層的傳送門守衛：第一隻有 1 個
+  // 菁英戰：每隻都有 1 個詞綴（第三層的第一隻有 2 個）
   if (kind === "elite") wave.forEach((e, i) => addAffixes(S, e, f >= 2 && i === 0 ? 2 : 1));
-  else if (kind === "portal" && f >= 1) addAffixes(S, wave[0], 1);
   return wave;
 }
 
 // ---------------- 菁英詞綴 ----------------
-// 菁英怪和傳送門守衛身上會隨機帶詞綴，讓同一種怪也有不同打法。效果寫在 logic/combat.js（搜尋 hasAffix）
+// 菁英怪身上會隨機帶詞綴，讓同一種怪也有不同打法。效果寫在 logic/combat.js（搜尋 hasAffix）
 // not：這些怪不會抽到這個詞綴（本來就有類似能力，或會變得不合理）
 const AFFIXES = {
   berserk:  { name: "狂暴", emoji: "😡", desc: "血量低於一半時，造成的傷害 ×1.5" },
@@ -91,6 +95,8 @@ const AFFIXES = {
   corrode:  { name: "腐蝕", emoji: "🧪", desc: "打中你時讓你中毒 +2（效果抗性可以防）" },
 };
 const AFFIX_IDS = Object.keys(AFFIXES);
+// 會蓄力的 Boss（用 MON 查，舊存檔裡的怪物物件沒有 prep 欄位也能判斷）
+const isPrep = (e) => !!(e && MON[e.id] && MON[e.id].prep);
 const hasAffix = (e, a) => !!(e.affix && e.affix.includes(a));
 function addAffixes(S, e, n) {
   e.affix = e.affix || [];
@@ -205,6 +211,36 @@ function enemyAct(S, e, log) {
       }
       break;
     }
+    case "doom": {
+      if (!e.summoned && e.hp < e.maxHp * 0.5) { e.summoned = true; log.push(`📱 ${e.name}：「演算法為你推薦——」召喚了一隻史萊姆！`); DV.spawn(S, "slime", log); }
+      const a = e.atk;
+      if (e.phase === 0) { hit(a + DV.ri(S, 0, 2), `📱 ${e.name} 甩出一則短影音`); e.phase = 1; }
+      else if (e.phase === 1) {
+        log.push(`📲 ${e.name} 發動推播轟炸！`);
+        for (let i = 0; i < 3; i++) hit(Math.ceil(a * 0.5), "  叮");
+        log.push(`⚡ ${e.name} 開始蓄力「無限下滑」！下回合會重擊並偷走 MP——把它打暈！`); e.phase = 2; fx({ k: "charge", uid: e.uid });
+      } else {
+        fx({ k: "breath", uid: e.uid });
+        hit(Math.round(a * 2.5) + DV.ri(S, 0, 3), `🌀 ${e.name} 的無限下滑把你捲了進去`);
+        const st = Math.min(4, p.mp); p.mp -= st; if (st) log.push(`  📱 你的注意力被吸走了：MP -${st}`);
+        e.phase = 0;
+      }
+      break;
+    }
+    case "mist": {
+      const a = e.atk;
+      if (!e.walled && e.hp < e.maxHp * 0.5) { e.walled = true; e.shield += a * 4; log.push(`🌫️ ${e.name} 築起迷霧之牆！（護盾 ${a * 4}，穿刺類攻擊可以無視）`); fx({ k: "eshield", uid: e.uid }); }
+      if (e.phase === 0) {
+        hit(a + DV.ri(S, 0, 2), `🌫️ ${e.name} 纏住了你`);
+        if (e.walled) { const sh = Math.round(a * 1.5); e.shield += sh; log.push(`  🌫️ 迷霧補上護盾 ${sh}`); fx({ k: "eshield", uid: e.uid }); }
+        e.phase = 1;
+      } else if (e.phase === 1) {
+        hit(Math.round(a * 0.6), `😵 ${e.name} 讓你注意力渙散`);
+        if (resist(0.9)) { p.weak = Math.max(p.weak, 2); p.vuln = Math.max(p.vuln, 2); log.push("  你虛弱了、也變得易傷（2 回合）"); } else log.push("  你撐住了，沒有分心！");
+        log.push(`⚡ ${e.name} 開始蓄力「迷霧吞噬」！下回合會重擊——把它打暈！`); e.phase = 2; fx({ k: "charge", uid: e.uid });
+      } else { fx({ k: "breath", uid: e.uid }); hit(a * 3 + DV.ri(S, 0, 4), `🌫️ ${e.name} 的迷霧吞噬了你`); e.phase = 0; }
+      break;
+    }
     case "dragon":
       if (!e.summoned && e.hp < e.maxHp * 0.5) { e.summoned = true; log.push(`🐉 ${e.name} 怒吼，召來了幫手！`); DV.spawn(S, "bat", log); DV.spawn(S, "bat", log); }
       if (e.phase === 0) { hit(e.atk + DV.ri(S, 0, 3), `🐉 ${e.name} 揮出利爪`); e.phase = 1; }
@@ -219,6 +255,8 @@ function intent(e) {
   if (e.stun > 0) return "💫 暈眩中，下回合無法行動";
   const a = e.atk, nt = e.turn + 1;
   switch (e.id) {
+    case "doom": return [`⚔️ 攻擊 ${a}～${a + 2}`, `📲 推播轟炸 ${Math.ceil(a * 0.5)}×3，然後開始蓄力`, `🌀 下回合無限下滑 ${Math.round(a * 2.5)}～${Math.round(a * 2.5) + 3}、偷 4 MP！快把它暈住！`][e.phase];
+    case "mist": return [`⚔️ 攻擊 ${a}～${a + 2}${e.walled ? "，並補護盾" : ""}`, `😵 注意力渙散 ${Math.round(a * 0.6)}（虛弱＋易傷），然後開始蓄力`, `🌫️ 下回合迷霧吞噬 ${a * 3}～${a * 3 + 4}！快把它暈住！`][e.phase];
     case "dragon": return [`⚔️ 攻擊 ${a}～${a + 3}`, "⚡ 準備蓄力（下下回合吐息）", `🔥 下回合火焰吐息 ${a * 3}～${a * 3 + 4}！快把它暈住！`][e.phase];
     case "sloth":
       if (!e.lazyBroken) return ["📱 無限滑動（召喚小怪）", `🦥 怠惰重壓 ${Math.round(a * MON.sloth.heavy)}～${Math.round(a * MON.sloth.heavy) + 3}`, "🌫️ 拖延之霧（讓你虛弱、易傷）", "💤 再睡五分鐘（回血）"][nt % 4];
@@ -257,11 +295,13 @@ function estimate(S, e) {
     case "tv": d = nt % 3 === 0 ? 8 : a + 0.5; break;
     case "vamp": d = a + 0.5 + 2; break;
     case "dragon": d = [a + 1.5, 0, a * 3 + 2][e.phase]; break;
+    case "doom": d = [a + 1, Math.ceil(a * 0.5) * 3, a * 2.5 + 1.5][e.phase]; break;
+    case "mist": d = [a + 1, a * 0.6 + 3, a * 3 + 2][e.phase]; break;
     case "sloth": d = !e.lazyBroken ? [a * 0.6, a * MON.sloth.heavy + 1.5, 5, 0][nt % 4] : [a * MON.sloth.heavy2 + 2, a + 4, 2][nt % 3]; break;
     default: d = a + 1;
   }
   return d * (e.weak > 0 ? 0.7 : 1) * (p.vuln > 0 ? 1.3 : 1);
 }
 
-Object.assign(DV, { MON, WAVES, enemyMul, makeEnemy, makeWave, enemyAct, intent, estimate, AFFIXES, hasAffix, addAffixes });
+Object.assign(DV, { MON, WAVES, enemyMul, makeEnemy, makeWave, enemyAct, intent, estimate, AFFIXES, hasAffix, addAffixes, isPrep });
 })(typeof window !== "undefined" ? window : globalThis);

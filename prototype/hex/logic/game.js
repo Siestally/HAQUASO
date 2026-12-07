@@ -116,7 +116,7 @@ function resolveEvent(S, evIdx, choiceIdx) {
 // 卡片代號："up:atk" = 數值強化，"sk:pierce" = 新技能
 const unownedSkills = (S) => Object.keys(DV.SKILLS).filter((k) => !DV.SKILLS[k].basic && !DV.SKILLS[k].origin && !S.p.skills.includes(k));
 // 稀有度權重：普通 3、稀有 2、史詩 1；超凡第一層 0.15、之後 0.45；神話第二層 0.06、第三層 0.18；星源不掉落
-// 菁英、傳送門守衛（opts.rare）的超凡和神話機率 ×2.5
+// 菁英、守門 Boss（opts.rare）的超凡和神話機率 ×2.5
 function rarityWeight(S, r, opts) {
   const f = S.floor, boost = opts.rare ? 2.5 : 1;
   return ([0, 3, 2, 1, (f === 0 ? 0.15 : 0.45) * boost, (f === 0 ? 0 : f === 1 ? 0.06 : 0.18) * boost, 0][r]) || 0;

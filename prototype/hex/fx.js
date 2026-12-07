@@ -758,7 +758,7 @@
         case "act": {
           actStart = t; actN = 0;
           at(t, () => enemyFx(ev, t));
-          const breath = ev.id === "dragon" && ev.phase === 2;
+          const breath = ["dragon", "doom", "mist"].includes(ev.id) && ev.phase === 2; // 會蓄力的 Boss 放大招
           actHit = t + (breath ? 620 : 170) * sc;
           t += (breath ? 1000 : 420) * sc;
           break;
