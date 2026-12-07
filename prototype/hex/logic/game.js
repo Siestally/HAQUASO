@@ -121,20 +121,23 @@ function rarityWeight(S, r, opts) {
   const f = S.floor, boost = opts.rare ? 2.5 : 1;
   return ([0, 3, 2, 1, (f === 0 ? 0.15 : 0.45) * boost, (f === 0 ? 0 : f === 1 ? 0.06 : 0.18) * boost, 0][r]) || 0;
 }
+// 可以升級的技能：已經學會、屬於流派、還沒到 Lv3
+const upgradableSkills = (S) => S.p.skills.filter((k) => DV.canLevel(k) && DV.skillLv(S.p, k) < DV.MAX_SKILL_LV);
 function offerUpgrades(S, opts = {}) {
   // 新手練習關：固定的三選一，用來介紹技能流派（雷擊 + 重擊 = 寒霜）
   if (S.practice) { S.pendingUpgrade = ["sk:smite", "up:atk", "sk:venom"]; return; }
   const ups = DV.UPGRADES.filter((u) => (S.p.upgrades[u.id] || 0) < u.max).map((u) => "up:" + u.id);
-  const sks = unownedSkills(S);
+  // 技能卡：沒學會的 → 新技能（sk:），學會的 → 升級（lv:）
+  const sks = [...unownedSkills(S).map((k) => "sk:" + k), ...upgradableSkills(S).map((k) => "lv:" + k)];
   const out = [];
   const takeSkill = () => {
-    const pool = sks.filter((k) => !out.includes("sk:" + k));
+    const pool = sks.filter((k) => !out.includes(k));
     if (!pool.length) return false;
-    const w = pool.map((k) => rarityWeight(S, DV.SKILLS[k].rarity, opts));
+    const w = pool.map((k) => rarityWeight(S, DV.SKILLS[k.slice(3)].rarity, opts));
     if (!w.some((x) => x > 0)) return false;
     let r = DV.R(S) * w.reduce((a, b) => a + b, 0), i = 0;
     while ((r -= w[i]) > 0) i++;
-    out.push("sk:" + pool[i]); return true;
+    out.push(pool[i]); return true;
   };
   const takeUp = () => {
     const pool = ups.filter((u) => !out.includes(u));
@@ -156,6 +159,10 @@ function chooseUpgrade(S, key) {
   if (type === "up") {
     DV.UPG[id].apply(p); p.upgrades[id] = (p.upgrades[id] || 0) + 1;
     msg = `✨ 獲得強化：${DV.UPG[id].emoji} ${DV.UPG[id].name}（${DV.UPG[id].desc}）`;
+  } else if (type === "lv") {
+    p.skillLv = p.skillLv || {};
+    const lv = (p.skillLv[id] = DV.skillLv(p, id) + 1), sk = DV.SKILLS[id];
+    msg = `⬆️ ${sk.emoji} ${sk.name} 升到 Lv${lv}！${DV.lvDesc(id, lv)}`;
   } else {
     p.skills.push(id);
     const sk = DV.SKILLS[id];
@@ -180,5 +187,5 @@ function unequip(S, id) {
   S.p.loadout = S.p.loadout.filter((x) => x !== id); return { ok: true };
 }
 
-Object.assign(DV, { newGame, nextFloor, moveTo, openChest, SHOP, buy, EVENTS, resolveEvent, unownedSkills, offerUpgrades, chooseUpgrade, equip, unequip });
+Object.assign(DV, { newGame, nextFloor, moveTo, openChest, SHOP, buy, EVENTS, resolveEvent, unownedSkills, upgradableSkills, offerUpgrades, chooseUpgrade, equip, unequip });
 })(typeof window !== "undefined" ? window : globalThis);

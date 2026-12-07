@@ -87,13 +87,14 @@ const AI_UPG = { atk: 5, hp: 4, leech: 3.2, crit: 3, fire: 2.8, cdr: 3, mpregen:
 // 一組技能欄的分數：技能本身 + 流派加成（第 1 階 +2.5、第 2 階再 +2.5）+ 沒帶暈眩技能扣分（打巨龍要用）
 const SCHOOL_BONUS = [0, 2.5, 5];
 function loadoutScore(set) {
-  let v = set.reduce((a, k) => a + AI_SK[k], 0);
+  let v = set.reduce((a, k) => a + AI_SK[k] + 1.2 * (DV.skillLv(CUR_P, k) - 1), 0); // 等級越高越想帶
   for (const x of DV.SCHOOLS) v += SCHOOL_BONUS[DV.tierOf(DV.schoolCount(set, x.id))];
   if (!set.some((k) => DV.STUN_SKILLS.includes(k))) v -= 6;
   return v;
 }
+let CUR_P = { skillLv: {} };
 function aiLoadout(S) {
-  const p = S.p;
+  const p = S.p; CUR_P = p;
   const pool = p.skills.filter((k) => !DV.SKILLS[k].origin).sort((a, b) => AI_SK[b] - AI_SK[a]); // 星源技能不佔技能欄
   // 先依分數填滿，再一個一個試著換掉，換了分數更高就換（考慮流派搭配）
   const chosen = pool.slice(0, p.slots);
@@ -112,6 +113,7 @@ function aiPickUpgrade(S) {
   const worst = p.loadout.length < p.slots ? 0 : Math.min(...p.loadout.map((k) => AI_SK[k]));
   const w = (key) => {
     const [type, id] = key.split(":");
+    if (type === "lv") return p.loadout.includes(id) ? 3 + AI_SK[id] * 0.3 + (DV.skillLv(p, id) === 2 ? 0.8 : 0) : 1; // 升級：裝備中的技能才值得
     if (type === "up") return AI_UPG[id] + (id === "critdmg" && p.crit >= 0.18 ? 1.5 : 0) + (id === "hp" && p.maxHp >= 110 ? -2 : 0);
     const sameSchool = DV.schoolCount(p.loadout, DV.SKILLS[id].school); // 能湊成流派的技能比較想要
     return Math.max(1, (AI_SK[id] - worst) * 1.5 + 2 + (sameSchool >= 1 ? 1.5 : 0));

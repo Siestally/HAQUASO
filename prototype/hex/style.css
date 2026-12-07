@@ -913,3 +913,11 @@ button.danger:hover { background: #3a1c26; }
 #board .hex.coach-target { outline: none; animation: none; }
 #board .hex.coach-target polygon { stroke: var(--gold); stroke-width: 4; filter: drop-shadow(0 0 8px #ffcc4d); }
 @keyframes coachPulse { 50% { outline-color: #fff3c4; box-shadow: 0 0 22px #ffcc4d88; } }
+
+/* ============ 技能等級 ============ */
+.lv { display: inline-block; margin-left: 4px; font-size: 10.5px; font-weight: 900; padding: 0 5px; border-radius: 5px; line-height: 1.45; vertical-align: 1px;
+  color: #1c1730; background: #a5f3fc; }
+.lv.lv-3 { background: linear-gradient(90deg, #fde68a, #fbbf24); box-shadow: 0 0 6px #fbbf2499; }
+.lv-desc { color: #a5f3fc; font-weight: 700; }
+.up-card.lv-card { border-color: #67e8f9; }
+.up-card.lv-card .u-tag { color: #a5f3fc; }

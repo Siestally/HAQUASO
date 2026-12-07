@@ -11,7 +11,7 @@ const DV = (root.DV = root.DV || {});
 function newPlayer() {
   return { hp: 60, maxHp: 60, mp: 8, maxMp: 8, mpRegen: 2, atk: 8, crit: 0.10, critDmg: 1.5,
     effHit: 0, effRes: 0, shieldPow: 8, lifesteal: 0, poisonStrike: 0, fireMul: 1, cdr: 0,
-    potions: 1, gold: 15, upgrades: {}, umbraCharge: 3, // umbraCharge：暗影值（有「我即是暗影」才用得到）
+    potions: 1, gold: 15, upgrades: {}, skillLv: {}, // skillLv：技能等級（沒寫 = Lv1） umbraCharge: 3, // umbraCharge：暗影值（有「我即是暗影」才用得到）
     skills: ["bash", "fireball", "shield"], loadout: ["bash", "fireball", "shield"], slots: DV.BAL.startSlots,
     ...battleTemp() };
 }
@@ -246,6 +246,25 @@ const schoolCount = (loadout, id) => loadout.reduce((n, k) => n + (SKILLS[k] && 
 const tierOf = (n) => (n >= 3 ? 2 : n >= 2 ? 1 : 0);
 const schoolTier = (S, id) => tierOf(schoolCount(S.p.loadout, id));
 
+// ---------------- 技能等級（Lv1～3） ----------------
+// 三選一抽到「已經學會的技能」= 升級卡。只有屬於流派的技能能升級（基本攻擊、星源技能不行）
+//   Lv2：效果 ×1.25（傷害、治療、護盾）
+//   Lv3：效果 ×1.5，再加上該流派的「精通」效果
+// 實際效果寫在 logic/combat.js（搜尋 skillPower、mastery）
+const MAX_SKILL_LV = 3;
+const LV_POWER = [1, 1, 1.25, 1.5];
+const MASTERY = {
+  fire: "精通：命中的敵人灼燒 +2",
+  frost: "精通：這招的暈眩機率 +15%",
+  venom: "精通：施放後，所有中毒的敵人中毒 +2",
+  shadow: "精通：這招暴擊率 +20%",
+  guard: "精通：施放後回復 6% 最大生命",
+  star: "精通：冷卻 -1 回合",
+};
+const skillLv = (p, id) => Math.max(1, Math.min(MAX_SKILL_LV, (p.skillLv && p.skillLv[id]) || 1));
+const canLevel = (id) => !!(SKILLS[id] && SKILLS[id].school);
+const lvDesc = (id, lv) => (lv >= 3 ? `效果 ×1.5，${MASTERY[SKILLS[id].school]}` : lv === 2 ? "效果 ×1.25（傷害、治療、護盾）" : "");
+
 // ---------------- 數值強化（三選一裡跟技能卡混在一起） ----------------
 const UPGRADES = [
   { id: "atk",     name: "磨利武器", emoji: "🗡️", desc: "攻擊力 +3",                    max: 9, apply: (p) => { p.atk += 3; } },
@@ -265,5 +284,5 @@ const UPGRADES = [
 const UPG = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
 const ORIGIN = Object.keys(SKILLS).filter((k) => SKILLS[k].origin);
-Object.assign(DV, { newPlayer, battleTemp, baseAtk, RARITY, SKILLS, STUN_SKILLS, ORIGIN, shieldAmt, UPGRADES, UPG, SCHOOLS, SCHOOL, schoolCount, tierOf, schoolTier });
+Object.assign(DV, { newPlayer, battleTemp, baseAtk, RARITY, SKILLS, STUN_SKILLS, ORIGIN, shieldAmt, UPGRADES, UPG, SCHOOLS, SCHOOL, schoolCount, tierOf, schoolTier, MAX_SKILL_LV, LV_POWER, MASTERY, skillLv, canLevel, lvDesc });
 })(typeof window !== "undefined" ? window : globalThis);

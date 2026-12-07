@@ -17,7 +17,7 @@
 // ⚠️ 下面的數字要跟前端的規則一致：
 //   分類係數 / 上限 → prototype/hex/logic/report.js 的 CATEGORIES
 //   stepFactor、startSteps、技能欄 → prototype/hex/logic/core.js 的 BAL
-//   強化上限 → prototype/hex/logic/skills.js 的 UPGRADES；技能代號 → 同檔案的 SKILLS
+//   強化上限 → prototype/hex/logic/skills.js 的 UPGRADES；技能代號 → 同檔案的 SKILLS；技能等級上限 → 同檔案的 MAX_SKILL_LV
 // 這個檔案沒有 onRequest，所以不會變成網址。
 // =====================================================================
 export const RULES = {
@@ -40,6 +40,7 @@ const SKILL_IDS = new Set(("bash,pierce,execute,combo,assassinate,drain,sunder,v
 const ORIGIN_IDS = new Set(["umbra", "oath"]);            // 星源技能：只能從彩蛋拿到
 const ORIGIN_NAME = { umbra: "我即是暗影", oath: "星誓爆裂" };
 const PRODUCTIVE = new Set(["study", "chores", "exercise"]);
+const MAX_SKILL_LV = 3;                                   // 技能等級上限 → skills.js 的 MAX_SKILL_LV
 const UPG_MAX = { atk: 9, crit: 5, critdmg: 5, hp: 9, mpregen: 3, mp: 4, poison: 3, stun: 3, shield: 4, res: 3, fire: 4, leech: 3, cdr: 1 };
 export const SLOTS = { dualWorld: "world", dualDaily: "daily" };
 
@@ -131,8 +132,13 @@ function cleanPlayer(p, eggs = {}) {
   q.skills = skills.length ? skills : ["bash", "fireball", "shield"];
   q.loadout = [...new Set((Array.isArray(p.loadout) ? p.loadout : []).filter((s) => q.skills.includes(s)))].slice(0, q.slots);
   q.umbraCharge = int(p.umbraCharge, 0, 3, 3);
-  // 星源技能不是三選一拿到的，不算在「強化和技能數量」裡
-  const picks = Object.values(up).reduce((a, b) => a + b, 0) + Math.max(0, q.skills.filter((s) => !ORIGIN_IDS.has(s)).length - 3);
+  // 技能等級（Lv1～3）：只有學會的、不是星源的技能能升級；Lv1 不用記
+  const lv = {};
+  for (const s of q.skills) { if (ORIGIN_IDS.has(s)) continue; const n = int(p.skillLv && p.skillLv[s], 1, MAX_SKILL_LV, 1); if (n > 1) lv[s] = n; }
+  q.skillLv = lv;
+  // 星源技能不是三選一拿到的，不算在「強化和技能數量」裡；每升一級也算一次三選一
+  const picks = Object.values(up).reduce((a, b) => a + b, 0) + Math.max(0, q.skills.filter((s) => !ORIGIN_IDS.has(s)).length - 3)
+    + Object.values(lv).reduce((a, n) => a + n - 1, 0);
   return { p: q, picks };
 }
 

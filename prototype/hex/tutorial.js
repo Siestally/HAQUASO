@@ -56,7 +56,7 @@ const COACH = [
   { sel: "#enemies .intent", text: "遇到怪物了！每隻怪物下面都有<b>「意圖」</b>：它下回合要做什麼。<br>先看意圖，再決定怎麼打。", btn: "懂了" },
   { sel: '#skillRow .skill[data-skill="fireball"]', text: "有<b>兩隻</b>怪物，用 <b>🔥 火球</b> 一次打全部！<br>（技能會花 MP，用完要等冷卻）", done: () => !S.battle || (S.battle.cds.fireball || 0) > 0 },
   { sel: "#skillRow", text: "接下來自由發揮，打贏這場！<br><b>🛡️ 護盾</b>擋傷害、<b>💥 重擊</b>可以把怪物暈住、<b>⚔️ 攻擊</b>不花 MP。", done: () => !S.battle },
-  { sel: '#upGrid .up-card[data-up="sk:smite"]', text: "打贏了！每場勝利都能<b>三選一</b>。<br>推薦 <b>⚡ 雷擊</b>：它和 💥 重擊 都是 <b>❄️ 寒霜</b>流派，同流派裝 2 個就有加成！（選別的也可以）", done: () => !S.pendingUpgrade },
+  { sel: '#upGrid .up-card[data-up="sk:smite"]', text: "打贏了！每場勝利都能<b>三選一</b>。<br>推薦 <b>⚡ 雷擊</b>：它和 💥 重擊 都是 <b>❄️ 寒霜</b>流派，同流派裝 2 個就有加成！（選別的也可以）<br>之後再抽到學過的技能，會變成 <b>⬆️ 升級卡</b>，最高 Lv3。", done: () => !S.pendingUpgrade },
   { sel: "#loadoutBtn", text: "點 <b>🎒 技能配置</b>，看看你的技能和流派。", done: () => isOpen("loadoutModal") },
   { sel: "#loSchools", text: () => `這裡顯示<b>流派加成</b>：同流派裝 2 個啟動第Ⅰ階、3 個以上第Ⅱ階。${G.schoolCount(S.p.loadout, "frost") >= 2 ? "<br>你的 <b>❄️ 寒霜</b>已經啟動了：暈眩機率 +20%！" : ""}<br>點下面的技能可以換上、點上面的格子可以卸下。看完就按 ✕ 關閉。`, done: () => !isOpen("loadoutModal") },
   { sel: '#board .hex[data-k="4,0"]', text: "最後：發光的那一格後面就是 <b>🌀 傳送門</b>。每一層都有一個，真的地圖裡要自己在星霧中找；打倒守門怪物就到下一層。<br>第三層最深處是最終 Boss <b>🐉 拖延巨龍</b>。<br><b>練習完成！</b>去回報一件今天真的做過的事吧！", btn: "🚀 開始真正的冒險", alt: "📖 看圖文說明" },

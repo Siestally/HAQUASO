@@ -16,6 +16,8 @@ const TIME_PRESETS = [15, 30, 60, 120, 240, 480]; // 最多 10 小時（滑桿�
 const SIZE = 40;
 const RAR = G.RARITY.map((r) => r.name); // 基本、普通、稀有、史詩、超凡、神話、星源
 // 技能流派小標籤（見 logic/skills.js 的 SCHOOLS）
+// 技能等級小標籤：Lv1 不顯示
+const lvTag = (id) => { const lv = G.skillLv(S.p, id); return lv > 1 ? `<span class="lv lv-${lv}">Lv${lv}</span>` : ""; };
 const schTag = (s) => { const x = s && G.SCHOOL[s.school]; return x ? `<span class="sch" data-sch="${x.id}">${x.emoji} ${x.name}</span>` : ""; };
 // 技能欄裡各流派的狀態：[{ x, n, tier }]，只列出裝了至少 1 個的
 const schoolStatus = (loadout) => G.SCHOOLS.map((x) => { const n = G.schoolCount(loadout, x.id); return { x, n, tier: G.tierOf(n) }; }).filter((o) => o.n > 0);
@@ -168,7 +170,7 @@ function renderStats() {
   $("gold").textContent = p.gold;
   $("potions").textContent = p.potions;
   $("slotText").textContent = `${p.loadout.length} / ${p.slots} 格`;
-  $("loadoutChips").innerHTML = p.loadout.map((id) => `<span class="chip" data-r="${G.SKILLS[id].rarity}" title="${esc(RAR[G.SKILLS[id].rarity] + "・" + G.SKILLS[id].desc)}">${G.SKILLS[id].emoji} ${esc(G.SKILLS[id].name)}</span>`).join("")
+  $("loadoutChips").innerHTML = p.loadout.map((id) => `<span class="chip" data-r="${G.SKILLS[id].rarity}" title="${esc(RAR[G.SKILLS[id].rarity] + "・" + G.SKILLS[id].desc)}">${G.SKILLS[id].emoji} ${esc(G.SKILLS[id].name)}${lvTag(id)}</span>`).join("")
     + Array.from({ length: p.slots - p.loadout.length }, () => '<span class="chip" style="opacity:.5">＋ 空格</span>').join("")
     + schoolStatus(p.loadout).filter((o) => o.tier).map((o) => `<span class="chip sch-on" data-sch="${o.x.id}" title="${esc(schoolLine(o))}">${o.x.emoji} ${o.x.name} ${o.tier === 2 ? "Ⅱ" : "Ⅰ"}</span>`).join("");
   const ups = Object.entries(p.upgrades);
@@ -281,7 +283,7 @@ function renderBattle(hitUids = []) {
     if (id === "umbra" && cd === 0) sub = lent ? '<span class="s-cost awake">暗影已甦醒！</span>' : `<span class="${(p.umbraCharge || 0) >= 3 ? "s-cost" : "s-cd"}">暗影值 ${p.umbraCharge || 0}/3・MP ${mp}</span>`;
     if (id === "oath" && b.dailyUsed) sub = '<span class="s-cd">今天已使用</span>';
     return `<button class="skill ${suggest === id && ok ? "suggest" : ""}" data-skill="${id}" data-r="${s.rarity || 0}" ${ok ? "" : "disabled"} title="${esc(s.desc)}">
-      <span class="s-ico">${s.emoji}</span><span class="s-name">${i + 1}. ${s.name}</span>${sub}</button>`;
+      <span class="s-ico">${s.emoji}</span><span class="s-name">${i + 1}. ${s.name}${lvTag(id)}</span>${sub}</button>`;
   }).join("");
   $("bPotion").disabled = !(p.potions > 0 && p.hp < p.maxHp);
   $("bPotion").textContent = `🧪 喝藥水 ×${p.potions}（不耗回合）`;
@@ -336,6 +338,12 @@ function renderUpgrade() {
   const p = S.p;
   $("upGrid").innerHTML = S.pendingUpgrade.map((key) => {
     const [type, id] = key.split(":");
+    if (type === "lv") {
+      const s = G.SKILLS[id], lv = G.skillLv(p, id), on = p.loadout.includes(id);
+      return `<button class="up-card skill-card lv-card" data-up="${key}" data-r="${s.rarity}"><span class="u-tag">⬆️ 技能升級・<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span> ${schTag(s)}</span>
+        <span class="u-ico">${s.emoji}</span><span class="u-name">${esc(s.name)} <span class="lv lv-${lv + 1}">Lv${lv} → Lv${lv + 1}</span></span>
+        <span class="u-desc">${esc(G.lvDesc(id, lv + 1))}</span><span class="u-lv">${on ? "✔ 裝備中，馬上生效" : "還沒裝備：裝上技能欄才有效果"}</span></button>`;
+    }
     if (type === "sk") {
       const s = G.SKILLS[id];
       const where = p.loadout.length < p.slots ? "會直接裝進空的技能欄" : "技能欄已滿，之後可在技能配置替換";
@@ -649,8 +657,8 @@ function skillCard(k, p, opts = {}) {
     return `<div class="sk-card locked" data-r="${s.rarity}"><span class="ico">${secret ? "🔒" : "❔"}</span><span class="nm">${secret ? "？？？" : esc(s.name)} ${tag2}</span><span class="ds">${secret ? why : "還沒學會。打贏戰鬥、開寶箱或在商店買技能卷軸都有機會學到。"}</span></div>`;
   }
   const inner = `<span class="ico">${s.emoji}</span>
-      <span class="nm">${esc(s.name)} ${tag}${schTag(s)}${on ? '<span class="cost">✔ 已裝備</span>' : ""}${s.origin ? '<span class="cost origin-free">✦ 不佔技能欄・戰鬥中一直都在</span>' : ""}</span>
-      <span class="ds">${esc(s.desc)}<br><span class="cost">MP ${s.mp}・${cdText(s)}</span></span>`;
+      <span class="nm">${esc(s.name)}${lvTag(k)} ${tag}${schTag(s)}${on ? '<span class="cost">✔ 已裝備</span>' : ""}${s.origin ? '<span class="cost origin-free">✦ 不佔技能欄・戰鬥中一直都在</span>' : ""}</span>
+      <span class="ds">${esc(s.desc)}${G.skillLv(p, k) > 1 ? `<br><span class="lv-desc">⬆️ Lv${G.skillLv(p, k)}：${esc(G.lvDesc(k, G.skillLv(p, k)))}</span>` : ""}<br><span class="cost">MP ${s.mp}・${cdText(s)}</span></span>`;
   // 星源技能不用裝備：只顯示，不能點
   return opts.static || s.origin ? `<div class="sk-card ${on || s.origin ? "on" : ""}" data-r="${s.rarity}">${inner}</div>` : `<button class="sk-card ${on ? "on" : ""}" data-eq="${k}" data-r="${s.rarity}">${inner}</button>`;
 }
@@ -662,7 +670,7 @@ function renderLoadout() {
     const id = p.loadout[i];
     if (!id) return `<div class="lo-slot"><span class="ico">＋</span><span>空格</span></div>`;
     const s = G.SKILLS[id];
-    return `<div class="lo-slot filled" data-un="${id}" data-r="${s.rarity}" title="點一下卸下"><span class="ico">${s.emoji}</span><span class="nm">${esc(s.name)}</span><span class="sub">MP ${s.mp}・${cdText(s)}</span>${schTag(s)}</div>`;
+    return `<div class="lo-slot filled" data-un="${id}" data-r="${s.rarity}" title="點一下卸下"><span class="ico">${s.emoji}</span><span class="nm">${esc(s.name)}${lvTag(id)}</span><span class="sub">MP ${s.mp}・${cdText(s)}</span>${schTag(s)}</div>`;
   }).join("");
   const st = schoolStatus(p.loadout);
   $("loSchools").innerHTML = st.length
