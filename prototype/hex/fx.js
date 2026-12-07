@@ -735,6 +735,51 @@
       } }));
       later(() => { if (!vis()) return; burst(c.me.x + 40, c.me.y - 30, { n: hi() ? 14 : 5, color: ["#fde68a", "#ffffff"], speed: [40, 140], life: 600, size: [1.5, 3], shape: "spark" }); }, 700);
     } },
+
+    // —— 第二批擴充 ——
+    firewall: { impact: 300, stagger: 40, end: 820, sound: [[0, "fire"], [260, "fire"]], color: C.fire, run: (c) => {
+      c.all.forEach((e, i) => {
+        burst(e.x, e.y + 34, { n: hi() ? 18 : 6, palette: FIRE, angle: -Math.PI / 2, spread: 0.5, speed: [120, 260], life: 600, size: [4, 8], shape: "soft", grow: 0.6, delay: i * 40 });
+        add({ dur: 700, delay: i * 40, draw(cc, p) { cc.globalCompositeOperation = "lighter"; cc.globalAlpha = 0.5 * Math.sin(Math.PI * p); cc.fillStyle = "#f97316"; cc.fillRect(e.x - 34, e.y + 36 - 70 * ease(Math.min(1, p * 2)), 68, 70 * ease(Math.min(1, p * 2))); } });
+      });
+    } },
+    phoenix: { impact: 620, stagger: 50, end: 1350, sound: [[0, "epic"], [80, "fire"], [600, "boom"]], color: "#fb923c", run: (c) => {
+      const b = box(), sx = b.left - 40, sy = c.center.y - 60;
+      stream(sx, sy, b.right + 40, c.center.y - 20, { palette: ["#fffbeb", "#fde68a", "#fb923c", "#ef4444"], dur: 650, spread: 0.25, rate: 3, delay: 0 });
+      for (let k = -1; k <= 1; k += 2) slash(c.center.x, c.center.y - 30, { r: 130, w: 26, angle: k < 0 ? -2.4 : -0.7, arc: 1.6, dir: k, color: "#fb923c", core: "#fde68a", dur: 520, delay: 250 });
+      later(() => { if (!vis()) return; c.all.forEach((e) => { ring(e.x, e.y, { r1: 90, w: 6, color: "#fde68a" }); burst(e.x, e.y, { n: hi() ? 18 : 6, palette: FIRE, speed: [80, 280], life: 700, size: [3, 8], shape: "soft", grow: 1 }); }); shake(11, 450);
+        if (c.me) burst(c.me.x, c.me.y + 20, { n: hi() ? 16 : 5, palette: FIRE, angle: -Math.PI / 2, spread: 0.9, speed: [40, 140], life: 900, size: [2, 4], shape: "plus" }); }, 620);
+    } },
+    glacier: { impact: 420, end: 950, sound: [[0, "ice"], [400, "heavy"]], color: C.ice, run: (c) => {
+      lineFx(c.t.x - 90, c.t.y + 40, c.t.x + 90, c.t.y + 30, { w: 4, color: "#e0f2fe", dur: 380, grow: 0.3 });
+      later(() => { if (!vis()) return;
+        for (let i = 0; i < (hi() ? 7 : 3); i++) { const ox = rnd(-50, 50); lineFx(c.t.x + ox, c.t.y + 45, c.t.x + ox * 0.6, c.t.y - rnd(30, 70), { w: rnd(8, 14), color: "#bae6fd", dur: 340, grow: 0.5, delay: i * 25 }); }
+        ring(c.t.x, c.t.y, { r1: 100, w: 7, color: "#7dd3fc" }); burst(c.t.x, c.t.y, { n: hi() ? 22 : 7, color: ICE.slice(0, 3), speed: [100, 300], drag: 3, life: 700, size: [3, 7], shape: "shard" }); flash("#e0f2fe", 0.22, 220); shake(10, 340); }, 400);
+    } },
+    snakebite: { impact: 220, end: 620, sound: [[0, "slash"], [200, "poison"]], color: C.poison, run: (c) => {
+      for (let k = -1; k <= 1; k += 2) slash(c.t.x + k * 10, c.t.y, { r: 46, w: 10, angle: k < 0 ? -2.2 : -0.9, arc: 1.2, dir: -k, color: "#84cc16", core: "#ecfccb", dur: 260, delay: 80 });
+      later(() => { if (!vis()) return; burst(c.t.x, c.t.y, { n: hi() ? 14 : 5, palette: ["#ecfccb", "#a3e635", "#4d7c0f"], speed: [40, 160], life: 650, size: [3, 6], shape: "soft", grow: 0.8 }); }, 220);
+    } },
+    bonetide: { impact: 560, stagger: 45, end: 1400, sound: [[0, "epic"], [0, "poison"], [520, "boom"]], color: "#a3e635", run: (c) => {
+      const b = box();
+      add({ dur: 1100, draw(cc, p) { const h = (b.height * 0.55) * ease(Math.min(1, p * 1.8)); cc.globalAlpha = 0.32 * Math.sin(Math.PI * p); cc.fillStyle = "#4d7c0f"; cc.fillRect(b.left - 20, b.bottom - h, b.width + 40, h); } });
+      emitter({ dur: 900, rate: hi() ? 1.2 : 0.4, spawn: () => particle(rnd(b.left, b.right), b.bottom - rnd(0, 40), { angle: -Math.PI / 2, spread: 0.5, speed: [40, 120], life: 900, size: [4, 9], palette: ["#d9f99d", "#a3e635", "#e7e5e4"], shape: "soft", grow: 0.6, alpha: 0.6 }) });
+      later(() => { if (!vis()) return; c.all.forEach((e) => { ring(e.x, e.y, { r1: 80, w: 6, color: "#bef264" }); burst(e.x, e.y, { n: hi() ? 14 : 5, color: ["#e7e5e4", "#a3e635"], speed: [60, 220], life: 600, size: [2, 4], shape: "shard", drag: 2 }); }); shake(10, 420); }, 560);
+    } },
+    shuriken: { impact: 200, stagger: 120, lead: 160, end: 560, sound: [[0, "dodge"]], color: "#a78bfa", run: (c) => {
+      burst(c.me.x, c.me.y - 10, { n: hi() ? 6 : 2, color: ["#4c1d95", "#1e1033"], speed: [20, 70], life: 360, size: [3, 5], shape: "soft", normal: true });
+    }, perHit: (c, ev, i, p) => {
+      projectile(c.me.x + 10, c.me.y - 12, p.x, p.y, { dur: 160, size: 5, color: "#e5e7eb", linear: true, trailColor: ["#c4b5fd", "#4c1d95"] });
+      later(() => { if (!vis()) return; burst(p.x, p.y, { n: hi() ? 8 : 3, color: ["#ffffff", "#c4b5fd"], speed: [80, 220], life: 300, size: [1.5, 3], shape: "spark", drag: 3 }); snd("thrust", { pan: pan(p.x) }); }, 160);
+    } },
+    thornwall: { impact: 260, end: 820, sound: [[0, "shield"], [200, "thrust"]], color: "#65a30d", run: (c) => {
+      hexShield(c.me.x, c.me.y, { r: 50, color: "#84cc16", dur: 760 });
+      for (let i = 0; i < (hi() ? 10 : 5); i++) { const a = -Math.PI / 2 + (i - ((hi() ? 10 : 5) - 1) / 2) * 0.32; lineFx(c.me.x + Math.cos(a) * 30, c.me.y + Math.sin(a) * 30, c.me.x + Math.cos(a) * 66, c.me.y + Math.sin(a) * 66, { w: 4, color: "#bef264", dur: 600, grow: 0.3, delay: 120 + i * 20 }); }
+    } },
+    starcharm: { impact: 220, end: 700, sound: [[0, "magic"], [150, "shield"]], color: C.pink, run: (c) => {
+      hexShield(c.me.x, c.me.y, { r: 40, color: "#f9a8d4", dur: 600 });
+      for (let i = 0; i < (hi() ? 8 : 3); i++) { const a = rnd(0, TAU); projectile(c.me.x + Math.cos(a) * 90, c.me.y + Math.sin(a) * 90, c.me.x, c.me.y, { delay: 80 + i * 40, dur: 360, size: 3, color: C.blue, trail: false }); }
+    } },
   };
 
   // ---------------- 打中、狀態、怪物動作的通用演出 ----------------
@@ -1023,7 +1068,7 @@
     $("setCombo").textContent = `目前：特效「${{ off: "關閉", low: "簡潔", high: "華麗" }[settings.fx]}」＋ 音效「${{ off: "關閉", low: "簡潔", high: "最高強度" }[settings.sfx]}」`;
   }
   // 試看：在設定視窗裡的小舞台播放技能
-  const DEMO_HITS = { combo: 3, phantom: 6, thousand: 11, sparks: 3, shadowdance: 7 };
+  const DEMO_HITS = { combo: 3, phantom: 6, thousand: 11, sparks: 3, shadowdance: 7, shuriken: 2 };
   function demo(id) {
     const me = $("pvMe").getBoundingClientRect(), tg = $("pvTarget").getBoundingClientRect();
     const fake = { me: { x: me.left + me.width / 2, y: me.top + me.height / 2 }, t: { x: tg.left + tg.width / 2, y: tg.top + tg.height / 2 } };
@@ -1032,7 +1077,7 @@
     const def = CAST[id] || CAST._default, sc = hi() ? 1 : 0.6, c = { me: fake.me, t: fake.t, tE: snap.enemies.demo, all: [snap.enemies.demo], center: fake.t };
     if (vis()) { safe(() => castFlourish(c.me, id, 1, def.end)); safe(() => def.run(c)); }
     soundsOf(def, c, id).forEach(([ms, fn]) => later(fn, ms * sc));
-    const n = DEMO_HITS[id] || (["shield", "fortress", "heal", "enchant", "sanctuary"].includes(id) ? 0 : 1);
+    const n = DEMO_HITS[id] || (["shield", "fortress", "heal", "enchant", "sanctuary", "thornwall", "starcharm"].includes(id) ? 0 : 1);
     for (let i = 0; i < n; i++) {
       const time = (def.impact + i * (def.stagger || 60)) * sc, ev = { k: "hit", uid: "demo", dmg: Math.round(rnd(8, 20)) * (i === n - 1 && n > 3 ? 3 : 1), crit: i === n - 1 && Math.random() < 0.6 };
       if (def.perHit) later(() => vis() && safe(() => def.perHit(c, ev, i, fake.t)), time - (def.lead || 0) * sc);

@@ -37,7 +37,7 @@ const CATS = {
 const SKILL_IDS = new Set(("bash,pierce,execute,combo,assassinate,drain,sunder,venom,smite,fireball,chain,toxic,quake,meteor," +
   "whirlwind,shield,fortress,parry,evade,cleanse,heal,meditate,regen,freeze,weaken,timestop,rage,focus,burnlife,familiar," +
   "phantom,starsigil,frostbreath,rend,enchant,thousand,dragonfire,genesis,umbra,oath," +
-  "sparks,lavaburst,icicle,permafrost,detonate,plague,shadowstrike,shadowdance,shieldbash,sanctuary,stardust,starfall").split(","));  // 超凡、神話、星源
+  "sparks,lavaburst,icicle,permafrost,detonate,plague,shadowstrike,shadowdance,shieldbash,sanctuary,stardust,starfall,firewall,phoenix,glacier,snakebite,bonetide,shuriken,thornwall,starcharm").split(","));  // 超凡、神話、星源
 const ORIGIN_IDS = new Set(["umbra", "oath"]);            // 星源技能：只能從彩蛋拿到
 const ORIGIN_NAME = { umbra: "我即是暗影", oath: "星誓爆裂" };
 const PRODUCTIVE = new Set(["study", "chores", "exercise"]);
