@@ -70,7 +70,7 @@ function lifeStats() {
   };
 }
 const explored = (g) => (g ? Object.values(g.map.cells).filter((c) => c.visited).length : 0);
-function worldSummary(g) { return g ? { clears: g.clears || 0, run: g.run || 1, floor: g.floor + 1, explored: explored(g), won: !!g.won } : null; }
+function worldSummary(g) { return g ? { clears: g.clears || 0, run: g.run || 1, eclipse: Math.max(0, g.eclipseBest || 0), floor: g.floor + 1, explored: explored(g), won: !!g.won } : null; }
 function buildSummary() {
   const out = { life: lifeStats() };
   const lg = (GAMES.world && GAMES.world.legacy) || [];
@@ -405,13 +405,31 @@ function renderChoice() {
   });
 }
 
+// ================= 挑戰模式：星蝕等級 =================
+// 星域破關後選下一輪的難度。破了第 N 級才解鎖第 N+1 級；效果會累加
+let nextEclipse = 0;
+const ROMAN = ["", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"];
+function renderEclipsePick() {
+  const box = $("eclipsePick");
+  box.hidden = active !== "world";
+  if (box.hidden) return;
+  const max = Math.min(G.MAX_ECLIPSE, (S.eclipseBest ?? -1) + 1);
+  nextEclipse = Math.min(max, Math.max(nextEclipse, G.eclipseOf(S)));
+  box.innerHTML = `<div class="field-label">🌑 下一輪的星蝕等級<span class="sub">（破了一級就解鎖下一級；效果會累加，獎勵：每級開局金幣 +15、超凡和神話更常出現）</span></div>
+    <div class="ec-row">${G.ECLIPSE.map((e, i) => `<button type="button" class="ec-btn ${i === nextEclipse ? "on" : ""}" data-ec="${i}" ${i > max ? "disabled" : ""} title="${esc(e.desc)}">
+      <b>${i ? ROMAN[i] : "—"}</b><span>${i > max ? "🔒" : esc(e.name)}</span></button>`).join("")}</div>
+    <p class="ec-desc">${nextEclipse ? G.ECLIPSE.slice(1, nextEclipse + 1).map((e) => `${esc(e.name)}：${esc(e.desc)}`).join("<br>") : "一般難度，沒有額外效果。"}</p>`;
+}
+$("eclipsePick").addEventListener("click", (e) => { const b = e.target.closest("button[data-ec]"); if (!b || b.disabled) return; nextEclipse = +b.dataset.ec; renderEclipsePick(); });
+
 // ================= 通關 =================
 function renderWin() {
   const modal = $("winModal");
   if (!S.won || S.winSeen) { modal.classList.remove("open"); return; }
   if (modal.classList.contains("open")) return; // 已經打開了，不要重播動畫
-  if (active === "world" && !S.clearCounted) { S.clears = (S.clears || 0) + 1; S.clearCounted = true; }
-  $("winTitle").textContent = active === "world" ? `第 ${S.run || 1} 輪破關！累計破關 ${S.clears} 次 🎉` : "今日星域破關！";
+  if (active === "world" && !S.clearCounted) { S.clears = (S.clears || 0) + 1; S.clearCounted = true; S.eclipseBest = Math.max(S.eclipseBest ?? -1, G.eclipseOf(S)); }
+  $("winTitle").textContent = active === "world" ? `第 ${S.run || 1} 輪${G.eclipseOf(S) ? `（${G.ECLIPSE[G.eclipseOf(S)].name}）` : ""}破關！累計破關 ${S.clears} 次 🎉` : "今日星域破關！";
+  renderEclipsePick();
   $("againBtn").textContent = active === "world" ? `🌌 開始第 ${(S.run || 1) + 1} 輪` : "🌌 去星域繼續冒險";
   const mins = Math.max(1, Math.round((Date.now() - S.startedAt) / 60000));
   const nUp = Object.values(S.p.upgrades).reduce((a, b) => a + b, 0);
@@ -989,6 +1007,9 @@ function intro() {
 function newWorld(run = 1, carry = {}) {
   const g = G.newGame(`world-run-${run}`);
   g.kind = "world"; g.run = run; g.clears = carry.clears || 0;
+  g.eclipseBest = carry.eclipseBest ?? (GAMES.world ? GAMES.world.eclipseBest ?? -1 : -1); // 破過的最高星蝕等級（-1 = 還沒破關過）
+  g.eclipse = Math.max(0, Math.min(G.MAX_ECLIPSE, carry.eclipse || 0, g.eclipseBest + 1));
+  g.p.gold += 15 * g.eclipse; // 星蝕獎勵：開局金幣
   if (carry.steps != null) g.steps = carry.steps;
   g.legacy = carry.legacy || (GAMES.world && GAMES.world.legacy) || []; // 星源技能（彩蛋）會一直帶著
   g.oath = carry.oath || (GAMES.world && GAMES.world.oath) || null;
@@ -1023,7 +1044,7 @@ function switchTo(key) {
 }
 function seedLabel() {
   if (active === "daily") return `📅 今日星域 ${S.date || todayStr()}（今天大家走同一張地圖，明天換新的）${S.won ? "・今日已破關 🎉" : ""}`;
-  return `🌌 星域・第 ${S.run || 1} 輪・累計破關 ${S.clears || 0} 次（進度會一直保留，每天回報慢慢推進）`;
+  return `🌌 星域・第 ${S.run || 1} 輪${G.eclipseOf(S) ? `・🌑 ${G.ECLIPSE[G.eclipseOf(S)].name}` : ""}・累計破關 ${S.clears || 0} 次（進度會一直保留，每天回報慢慢推進）`;
 }
 function renderModeUI() {
   $("modeTabs").hidden = MODE !== "dual";
@@ -1039,14 +1060,15 @@ $("modeTabs").addEventListener("click", (e) => { const b = e.target.closest("but
 $("restartBtn").onclick = () => {
   if (!confirm("確定要放棄這一輪，從第一層重新開始嗎？\n（不算破關，剩下的行動點會保留）")) return;
   stopWalk(); target = null;
-  GAMES.world = newWorld(S.run || 1, { clears: S.clears, steps: S.steps, legacy: S.legacy, oath: S.oath });
+  GAMES.world = newWorld(S.run || 1, { clears: S.clears, steps: S.steps, legacy: S.legacy, oath: S.oath, eclipse: S.eclipse, eclipseBest: S.eclipseBest });
   S = GAMES.world; eggSync(); checkOath(false); intro(); render();
 };
 $("againBtn").onclick = () => {
   $("winModal").classList.remove("open");
   if (active === "world") {
     stopWalk(); target = null;
-    GAMES.world = newWorld((S.run || 1) + 1, { clears: S.clears, steps: S.steps, legacy: S.legacy, oath: S.oath });
+    GAMES.world = newWorld((S.run || 1) + 1, { clears: S.clears, steps: S.steps, legacy: S.legacy, oath: S.oath, eclipse: nextEclipse, eclipseBest: S.eclipseBest });
+    if (S.eclipse) addLog(`🌑 ${G.ECLIPSE[S.eclipse].name}：${G.ECLIPSE.slice(1, S.eclipse + 1).map((e) => e.desc).join("；")}`, "bad");
     S = GAMES.world; eggSync(); checkOath(false); intro(); render();
   } else { S.winSeen = true; switchTo("world"); }
 };
@@ -1097,7 +1119,7 @@ async function loadFriends() {
     rows.map((r, i) => `<tr class="${r.f.me ? "me" : ""}">
       <td class="rank">${i + 1}</td>
       <td class="name"><span class="av">${Account.avatarHTML(r.f.profile, r.f.username)}</span><b>${esc(r.f.profile ? r.f.profile.nickname : r.f.username)}</b>${r.badges}${r.f.me ? "（你）" : ""} <span class="sub">@${esc(r.f.username)}</span></td>
-      <td><b>${r.w ? r.w.clears : "—"}</b></td>
+      <td><b>${r.w ? r.w.clears : "—"}</b>${r.w && r.w.eclipse > 0 ? `<small class="ec-badge" title="破過的最高星蝕等級">🌑${ROMAN[Math.min(5, r.w.eclipse)]}</small>` : ""}</td>
       <td>${r.w ? `第 ${r.w.run} 輪・第 ${r.w.floor} 層` : "—"}</td>
       ${dailyCols ? `<td>${r.d ? `第 ${r.d.floor} 層・探索 ${r.d.explored} 格${r.d.won ? "・🎉" : ""}` : "今天還沒玩"}</td>` : ""}
       <td>${h(r.life.todayMin)}</td>

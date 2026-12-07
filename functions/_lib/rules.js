@@ -41,6 +41,7 @@ const ORIGIN_IDS = new Set(["umbra", "oath"]);            // 星源技能：只�
 const ORIGIN_NAME = { umbra: "我即是暗影", oath: "星誓爆裂" };
 const PRODUCTIVE = new Set(["study", "chores", "exercise"]);
 const MAX_SKILL_LV = 3; // 技能等級上限 → skills.js 的 MAX_SKILL_LV
+const MAX_ECLIPSE = 5;  // 星蝕等級上限 → game.js 的 MAX_ECLIPSE
 const RELIC_IDS = new Set("pomodoro,coffee,headphones,todo,icepack,handwarmer,lemon,pocketmirror,cutter,charm,bento,sticker,candle".split(",")); // 遺物代號 → skills.js 的 RELICS
 const UPG_MAX = { atk: 9, crit: 5, critdmg: 5, hp: 9, mpregen: 3, mp: 4, poison: 3, stun: 3, shield: 4, res: 3, fire: 4, leech: 3, cdr: 1 };
 export const SLOTS = { dualWorld: "world", dualDaily: "daily" };
@@ -235,13 +236,22 @@ export function cleanGame(slot, g, old, ctx, notes) {
       const proof = out.won ? out : old && old.seed === `world-run-${cand}` ? old : null;
       if (cand >= 1 && cand > num(meta.lastClearRun) && canWin(proof) && now - num(meta.lastClearAt) >= RULES.minClearGap) {
         meta.clears++; meta.lastClearRun = cand; meta.lastClearAt = now;
+        meta.eclipseBest = Math.max(num(meta.eclipseBest, -1), int(proof.eclipse, 0, MAX_ECLIPSE, 0)); // 這次破關的星蝕等級
         if (want > meta.clears) notes.push("破關次數一次只能 +1，已修正");
       } else notes.push("破關次數不合理，已修正");
     }
     // 換到新的一輪：只能是「重新開始同一輪」或「破關後進入下一輪」
     if (old && out.run !== old.run && !(out.run === old.run + 1 && num(meta.lastClearRun) >= old.run)) return { reject: "輪數不對" };
     out.clears = meta.clears;
-  }
+    // ---------- 挑戰模式：星蝕等級 ----------
+    // 最高只能選「破過的最高等級 + 1」；同一輪中途不能換等級
+    if (meta.eclipseBest === undefined) meta.eclipseBest = meta.clears > 0 ? 0 : -1; // 以前破過關的人：視為破過無星蝕
+    out.eclipseBest = meta.eclipseBest;
+    const sameRunNow = old && old.seed === out.seed && old.startedAt === out.startedAt;
+    const wantEc = int(sameRunNow ? old.eclipse : g.eclipse, 0, MAX_ECLIPSE, 0);
+    out.eclipse = Math.min(wantEc, meta.eclipseBest + 1);
+    if (out.eclipse !== int(g.eclipse, 0, MAX_ECLIPSE, 0) && g.eclipse) notes.push("星蝕等級不合理，已修正");
+  } else { delete out.eclipse; delete out.eclipseBest; }
   return { game: out };
 }
 
@@ -271,7 +281,7 @@ export function buildSummary(games, records, meta, now, tz) {
       weekMin: week.reduce((a, r) => a + r.minutes, 0), weekLayers: week.length, streak, day: today,
     },
     v2: {
-      world: w ? { clears: num(meta.clears, num(w.clears)), run: w.run || 1, floor: (w.floor || 0) + 1, explored: explored(w), won: !!w.won } : null,
+      world: w ? { clears: num(meta.clears, num(w.clears)), run: w.run || 1, eclipse: Math.max(0, num(meta.eclipseBest, 0)), floor: (w.floor || 0) + 1, explored: explored(w), won: !!w.won } : null,
       daily: dl ? { date: dl.date, floor: (dl.floor || 0) + 1, explored: explored(dl), won: !!dl.won } : null,
       eggs: { umbra: !!(meta.eggs && meta.eggs.umbra), oath: !!(meta.eggs && meta.eggs.oath) }, // 星源技能徽章
     },

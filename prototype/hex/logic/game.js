@@ -7,6 +7,21 @@
 "use strict";
 const DV = (root.DV = root.DV || {});
 
+// ---------------- 挑戰模式：星蝕等級（只有星域有，今日星域大家地圖一樣所以沒有） ----------------
+// 破關後可以選下一輪的星蝕等級；破了第 N 級就解鎖第 N+1 級（最高 5）。效果會累加（星蝕Ⅲ = Ⅰ＋Ⅱ＋Ⅲ）
+// 獎勵：每一級開局金幣 +15、超凡和神話技能出現機率 +15%
+// ⚠️ 最高等級要跟 functions/_lib/rules.js 的 MAX_ECLIPSE 一致
+const ECLIPSE = [
+  { name: "無星蝕", desc: "一般難度" },
+  { name: "星蝕Ⅰ", desc: "一般戰鬥的怪物也會帶 1 個詞綴" },
+  { name: "星蝕Ⅱ", desc: "打贏戰鬥只回 12% 生命、休息格只回 30%" },
+  { name: "星蝕Ⅲ", desc: "菁英怪每隻多 1 個詞綴" },
+  { name: "星蝕Ⅳ", desc: "Boss 血量剩一半時狂怒：攻擊力 +30%" },
+  { name: "星蝕Ⅴ", desc: "所有怪物強度 +8%" },
+];
+const MAX_ECLIPSE = ECLIPSE.length - 1;
+const eclipseOf = (S) => (S && S.kind === "world" ? Math.max(0, Math.min(MAX_ECLIPSE, S.eclipse | 0)) : 0);
+
 // ---------------- 遊戲狀態 ----------------
 function newGame(seed) {
   const map = DV.buildFloor(seed, 0);
@@ -40,7 +55,7 @@ function moveResult(S, k, c) {
     case "chest": { c.done = true; const note = DV.eggChestNote ? DV.eggChestNote(S) : null;
       return { type: "msg", text: openChest(S), good: true, note }; }
     case "sword": return { type: null }; // 石中劍：彩蛋那邊處理
-    case "rest": { c.done = true; const h = Math.round(S.p.maxHp * DV.BAL.restHeal); S.p.hp = Math.min(S.p.maxHp, S.p.hp + h);
+    case "rest": { c.done = true; const h = Math.round(S.p.maxHp * (eclipseOf(S) >= 2 ? 0.3 : DV.BAL.restHeal)); // 星蝕Ⅱ：休息只回 30% S.p.hp = Math.min(S.p.maxHp, S.p.hp + h);
       return { type: "msg", text: `⛲ 你在星光泉水旁休息，回復 ${h} HP。`, good: true }; }
     case "shop": return { type: "shop" };
     case "event": { const egg = DV.eggEvent ? DV.eggEvent(S) : null; if (egg) return egg;
@@ -119,7 +134,8 @@ const unownedSkills = (S) => Object.keys(DV.SKILLS).filter((k) => !DV.SKILLS[k].
 // 菁英、守門 Boss（opts.rare）的超凡和神話機率 ×2.5
 function rarityWeight(S, r, opts) {
   const f = S.floor, boost = opts.rare ? 2.5 : 1;
-  return ([0, 3, 2, 1, (f === 0 ? 0.15 : 0.45) * boost, (f === 0 ? 0 : f === 1 ? 0.06 : 0.18) * boost, 0][r]) || 0;
+  const ec = 1 + 0.15 * eclipseOf(S); // 星蝕獎勵：超凡、神話更常出現
+  return ([0, 3, 2, 1, (f === 0 ? 0.15 : 0.45) * boost * ec, (f === 0 ? 0 : f === 1 ? 0.06 : 0.18) * boost * ec, 0][r]) || 0;
 }
 // 可以升級的技能：已經學會、屬於流派、還沒到 Lv3
 const upgradableSkills = (S) => S.p.skills.filter((k) => DV.canLevel(k) && DV.skillLv(S.p, k) < DV.MAX_SKILL_LV);
@@ -193,5 +209,5 @@ function unequip(S, id) {
   S.p.loadout = S.p.loadout.filter((x) => x !== id); return { ok: true };
 }
 
-Object.assign(DV, { newGame, nextFloor, moveTo, openChest, SHOP, buy, EVENTS, resolveEvent, unownedSkills, upgradableSkills, offerUpgrades, chooseUpgrade, equip, unequip });
+Object.assign(DV, { ECLIPSE, MAX_ECLIPSE, eclipseOf, newGame, nextFloor, moveTo, openChest, SHOP, buy, EVENTS, resolveEvent, unownedSkills, upgradableSkills, offerUpgrades, chooseUpgrade, equip, unequip });
 })(typeof window !== "undefined" ? window : globalThis);

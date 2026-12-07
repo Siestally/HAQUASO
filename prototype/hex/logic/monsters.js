@@ -59,7 +59,7 @@ function enemyMul(S) {
   const og = (S.p && S.p.skills ? S.p.skills.filter((k) => DV.SKILLS[k] && DV.SKILLS[k].origin).length : 0);
   // 星域第 2 輪以後每輪 +2%（最多 +10%）；每擁有一個星源技能 +4%（數字用模擬調過，見 MAZE_IDEA.md）
   const B = DV.BAL, ng = (S.kind === "world" ? 1 + B.ngStep * Math.min(B.ngRuns, (S.run || 1) - 1) : 1) * (1 + B.originTax * og);
-  return DV.BAL.enemyMul * (1 + S.floor * DV.BAL.floorScale) * (1 + S.dda) * ng;
+  return DV.BAL.enemyMul * (1 + S.floor * DV.BAL.floorScale) * (1 + S.dda) * ng * (DV.eclipseOf(S) >= 5 ? 1.08 : 1); // 星蝕Ⅴ：+8%
 }
 function makeEnemy(S, id, uid) {
   const t = MON[id], mul = enemyMul(S), hp = Math.round(t.hp * mul);
@@ -77,7 +77,9 @@ function makeWave(S, kind) {
   else ids = DV.pick(S, WAVES[kind === "elite" ? "elite" : "combat"][Math.min(f, 2)]);
   const wave = ids.map((id, i) => makeEnemy(S, id, i));
   // 菁英戰：每隻都有 1 個詞綴（第三層的第一隻有 2 個）
-  if (kind === "elite") wave.forEach((e, i) => addAffixes(S, e, f >= 2 && i === 0 ? 2 : 1));
+  const ec = DV.eclipseOf(S);
+  if (kind === "elite") wave.forEach((e, i) => addAffixes(S, e, (f >= 2 && i === 0 ? 2 : 1) + (ec >= 3 ? 1 : 0))); // 星蝕Ⅲ：多 1 個
+  if (kind === "combat" && ec >= 1) wave.forEach((e) => { addAffixes(S, e, 1); }); // 星蝕Ⅰ：一般怪物也有詞綴
   return wave;
 }
 

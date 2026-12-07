@@ -270,6 +270,7 @@ function enemyPhase(S, log) {
     }
     if (DV.hasAffix(e, "regen") && e.hp < e.maxHp && !(e.poison > 0)) { const h = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * 0.08))); e.hp += h; log.push(`💗 ${e.emoji}${e.name} 再生 +${h}`); fx({ k: "eheal", uid: e.uid, from: e.uid, v: h, hp: e.hp, max: e.maxHp }); }
     if (e.stun > 0) { e.stun--; if (DV.isPrep(e)) e.phase = 0; log.push(`💫 ${e.emoji}${e.name} 暈眩中，無法行動`); decay(e); continue; }
+    if (e.boss && !e.enraged && e.hp < e.maxHp * 0.5 && DV.eclipseOf(S) >= 4) { e.enraged = true; e.atk = Math.round(e.atk * 1.3); log.push(`🌑 星蝕之力：${e.emoji}${e.name} 狂怒了！攻擊力 +30%`); } // 星蝕Ⅳ
     fx({ k: "act", uid: e.uid, id: e.id, phase: e.phase });
     DV.enemyAct(S, e, log);
     decay(e);
@@ -291,7 +292,7 @@ function winBattle(S, log) {
   if (p.skills.includes("umbra")) p.umbraCharge = Math.min(3, (p.umbraCharge || 0) + 1); // 暗影值 +1
   const gold = b.enemies.length * DV.ri(S, 4, 8) + (b.kind === "elite" ? 15 : 0) + b.enemies.reduce((a, e) => a + 5 * ((e.affix && e.affix.length) || 0), 0); // 每個詞綴 +5 金幣
   p.gold += gold;
-  const heal = Math.round(p.maxHp * (DV.BAL.waveHeal + (DV.hasRelic(p, "bento") ? 0.1 : 0))); // 便當：多回 10%
+  const heal = Math.round(p.maxHp * ((DV.eclipseOf(S) >= 2 ? 0.12 : DV.BAL.waveHeal) + (DV.hasRelic(p, "bento") ? 0.1 : 0))); // 星蝕Ⅱ：只回 12%；便當：多回 10%
   p.hp = Math.min(p.maxHp, p.hp + heal);
   Object.assign(p, DV.battleTemp());
   let drop = "";
