@@ -21,6 +21,8 @@ const lvTag = (id) => { const lv = G.skillLv(S.p, id); return lv > 1 ? `<span cl
 const schTag = (s) => { const x = s && G.SCHOOL[s.school]; return x ? `<span class="sch" data-sch="${x.id}">${x.emoji} ${x.name}</span>` : ""; };
 // 菁英詞綴光環的顏色（只有畫面用，見 style.css 的 .enemy.elite）
 const AFFIX_COL = { berserk: "#ef4444", armored: "#a8a29e", regen: "#f472b6", split: "#a3e635", vampiric: "#dc2626", thorns: "#4ade80", swift: "#67e8f9", corrode: "#bef264" };
+// 三選一卡片上的流派共鳴提示（見 logic/report.js 的 resoCount）
+const resoTag = (s) => { const x = s && G.SCHOOL[s.school], n = x ? G.resoCount(S, x.id) : 0; return n ? `<span class="u-lv reso-hint" data-sch="${x.id}">🔗 ${x.emoji} ${x.name}共鳴 ${Math.min(3, n)}/3：你最近的回報讓這張卡更常出現</span>` : ""; };
 // 技能欄裡各流派的狀態：[{ x, n, tier }]，只列出裝了至少 1 個的
 const schoolStatus = (loadout) => G.SCHOOLS.map((x) => { const n = G.schoolCount(loadout, x.id); return { x, n, tier: G.tierFor(S.p, n) }; }).filter((o) => o.n > 0);
 const schoolLine = (o) => `${o.x.emoji} ${o.x.name} ×${o.n}${o.tier ? `：${o.x.tiers[o.tier - 1]}` : "（再 1 個啟動：" + o.x.tiers[0] + "）"}`;
@@ -174,7 +176,8 @@ function renderStats() {
   $("slotText").textContent = `${p.loadout.length} / ${p.slots} 格`;
   $("loadoutChips").innerHTML = p.loadout.map((id) => `<span class="chip" data-r="${G.SKILLS[id].rarity}" title="${esc(RAR[G.SKILLS[id].rarity] + "・" + G.SKILLS[id].desc)}">${G.SKILLS[id].emoji} ${esc(G.SKILLS[id].name)}${lvTag(id)}</span>`).join("")
     + Array.from({ length: p.slots - p.loadout.length }, () => '<span class="chip" style="opacity:.5">＋ 空格</span>').join("")
-    + schoolStatus(p.loadout).filter((o) => o.tier).map((o) => `<span class="chip sch-on" data-sch="${o.x.id}" title="${esc(schoolLine(o))}">${o.x.emoji} ${o.x.name} ${o.tier === 2 ? "Ⅱ" : "Ⅰ"}</span>`).join("");
+    + schoolStatus(p.loadout).filter((o) => o.tier).map((o) => `<span class="chip sch-on" data-sch="${o.x.id}" title="${esc(schoolLine(o))}">${o.x.emoji} ${o.x.name} ${o.tier === 2 ? "Ⅱ" : "Ⅰ"}</span>`).join("")
+    + G.SCHOOLS.map((x) => [x, Math.min(3, G.resoCount(S, x.id))]).filter(([, n]) => n).map(([x, n]) => `<span class="chip reso" data-sch="${x.id}" title="${esc(`流派共鳴：最近 ${G.RESO_N} 次回報裡有 ${G.resoCount(S, x.id)} 次對應${x.name}，三選一更容易抽到${x.name}技能（×${G.resoMul(S, x.id).toFixed(2)}）`)}">🔗 ${x.emoji}${"●".repeat(n)}${"○".repeat(3 - n)}</span>`).join("");
   const ups = Object.entries(p.upgrades);
   $("upgCount").textContent = ups.length ? `（${ups.reduce((a, [, n]) => a + n, 0)} 級）` : "";
   $("upgList").innerHTML = ups.length
@@ -358,7 +361,7 @@ function renderUpgrade() {
       const s = G.SKILLS[id], lv = G.skillLv(p, id), on = p.loadout.includes(id);
       return `<button class="up-card skill-card lv-card" data-up="${key}" data-r="${s.rarity}"><span class="u-tag">⬆️ 技能升級・<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span> ${schTag(s)}</span>
         <span class="u-ico">${s.emoji}</span><span class="u-name">${esc(s.name)} <span class="lv lv-${lv + 1}">Lv${lv} → Lv${lv + 1}</span></span>
-        <span class="u-desc">${esc(G.lvDesc(id, lv + 1))}</span><span class="u-lv">${on ? "✔ 裝備中，馬上生效" : "還沒裝備：裝上技能欄才有效果"}</span></button>`;
+        <span class="u-desc">${esc(G.lvDesc(id, lv + 1))}</span><span class="u-lv">${on ? "✔ 裝備中，馬上生效" : "還沒裝備：裝上技能欄才有效果"}</span>${resoTag(s)}</button>`;
     }
     if (type === "sk") {
       const s = G.SKILLS[id];
@@ -367,7 +370,7 @@ function renderUpgrade() {
       const combo = x && n >= 1 && n < 3 ? `<span class="u-lv sch-hint" data-sch="${x.id}">${x.emoji} 技能欄已有 ${n} 個${x.name}，裝上就是 ×${n + 1}：${esc(x.tiers[n - 1])}</span>` : "";
       return `<button class="up-card skill-card" data-up="${key}" data-r="${s.rarity}"><span class="u-tag">📘 新技能・<span class="rar rar-${s.rarity}">${RAR[s.rarity]}</span> ${schTag(s)}</span>
         <span class="u-ico">${s.emoji}</span><span class="u-name">${esc(s.name)}</span>
-        <span class="u-desc">${esc(s.desc)}</span><span class="u-lv">MP ${s.mp}・${cdText(s)}｜${where}</span>${combo}</button>`;
+        <span class="u-desc">${esc(s.desc)}</span><span class="u-lv">MP ${s.mp}・${cdText(s)}｜${where}</span>${combo}${resoTag(s)}</button>`;
     }
     const u = G.UPG[id], have = p.upgrades[id] || 0;
     return `<button class="up-card" data-up="${key}"><span class="u-tag">✨ 數值強化</span><span class="u-ico">${u.emoji}</span><span class="u-name">${esc(u.name)}</span>
@@ -596,7 +599,8 @@ async function report(text, catOverride, minOverride) {
   const C = G.CAT[cat];
   const procrast = C.kind === "procrastinate";
   const builtIn = offline && Account.mode === "cloud" ? "📖 內建故事・" : ""; // AI 這次沒接上：在紀錄上標出來，玩家知道不是壞掉
-  addLog(r.story, procrast ? "bad" : "good", `${builtIn}${C.icon} ${C.name}・${out.minutes} 分鐘 → 👣 行動點 +${out.gain}${out.healed ? `、💚 +${out.healed} HP` : ""}`);
+  const rx = out.school && G.SCHOOL[out.school]; // 流派共鳴
+  addLog(r.story, procrast ? "bad" : "good", `${builtIn}${C.icon} ${C.name}・${out.minutes} 分鐘 → 👣 行動點 +${out.gain}${out.healed ? `、💚 +${out.healed} HP` : ""}${rx ? `、${rx.emoji} ${rx.name}共鳴 ${Math.min(3, out.reso)}/3` : ""}`);
   if (out.spawned) addLog(out.spawned === "elite" ? "💀 耍廢太久了……旁邊的星域出現了一隻菁英怪！" : "👾 你拖延的念頭在旁邊的星域化成了怪物……", "bad");
   // 存進本週紀錄（漢堡的一層）
   records.push({ id: Date.now() + "" + Math.floor(Math.random() * 1000), ts: Date.now(), text, cat, minutes: out.minutes, steps: out.gain, story: r.story, detail: out.detail });
@@ -672,7 +676,8 @@ function updatePreview() {
   if (!cat) { box.className = "preview"; box.innerHTML = "選一個分類、拉一下時間，這裡會顯示可以拿到幾步。"; return; }
   const C = G.CAT[cat], calc = G.calcSteps(cat, m);
   box.className = "preview" + (C.kind === "procrastinate" ? " bad" : "");
-  box.innerHTML = `預估 <b>+${calc.steps} 步</b>　${C.icon} ${C.name}${selCat ? "" : "（自動判斷）"}・${$("minLabel").textContent}` +
+  const rx = C.school && G.SCHOOL[C.school];
+  box.innerHTML = `預估 <b>+${calc.steps} 步</b>　${C.icon} ${C.name}${selCat ? "" : "（自動判斷）"}・${$("minLabel").textContent}${rx ? `　🔗 ${rx.emoji} ${rx.name}共鳴` : ""}` +
     `<span class="formula">${esc(calc.detail)}</span>`;
 }
 

@@ -28,7 +28,7 @@ function newGame(seed) {
   return {
     seed, rs: DV.hashStr("rs" + seed), floor: 0, steps: DV.BAL.startSteps, dda: 0, p: DV.newPlayer(),
     map, pos: map.start, prev: map.start, battle: null, pendingUpgrade: null, afterUpgrade: null,
-    won: false, kills: 0, stepsUsed: 0, reports: 0, battlesWon: 0, battlesLost: 0, startedAt: Date.now(),
+    won: false, kills: 0, stepsUsed: 0, reports: 0, reso: [], battlesWon: 0, battlesLost: 0, startedAt: Date.now(),
     log: [], recent: [],
   };
 }
@@ -149,7 +149,7 @@ function offerUpgrades(S, opts = {}) {
   const takeSkill = () => {
     const pool = sks.filter((k) => !out.includes(k));
     if (!pool.length) return false;
-    const w = pool.map((k) => rarityWeight(S, DV.SKILLS[k.slice(3)].rarity, opts));
+    const w = pool.map((k) => { const s = DV.SKILLS[k.slice(3)]; return rarityWeight(S, s.rarity, opts) * DV.resoMul(S, s.school); }); // 流派共鳴：最近回報多的流派更常出現
     if (!w.some((x) => x > 0)) return false;
     let r = DV.R(S) * w.reduce((a, b) => a + b, 0), i = 0;
     while ((r -= w[i]) > 0) i++;

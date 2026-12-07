@@ -43,6 +43,8 @@ const PRODUCTIVE = new Set(["study", "chores", "exercise"]);
 const MAX_SKILL_LV = 3; // 技能等級上限 → skills.js 的 MAX_SKILL_LV
 const MAX_ECLIPSE = 5;  // 星蝕等級上限 → game.js 的 MAX_ECLIPSE
 const RELIC_IDS = new Set("pomodoro,coffee,headphones,todo,icepack,handwarmer,lemon,pocketmirror,cutter,charm,bento,sticker,candle".split(",")); // 遺物代號 → skills.js 的 RELICS
+const SCHOOL_IDS = new Set(["fire", "frost", "venom", "shadow", "guard", "star"]); // 流派代號 → skills.js 的 SCHOOLS
+const RESO_N = 6; // 流派共鳴記住幾次回報 → report.js 的 RESO_N
 const UPG_MAX = { atk: 9, crit: 5, critdmg: 5, hp: 9, mpregen: 3, mp: 4, poison: 3, stun: 3, shield: 4, res: 3, fire: 4, leech: 3, cdr: 1 };
 export const SLOTS = { dualWorld: "world", dualDaily: "daily" };
 
@@ -175,6 +177,7 @@ export function cleanGame(slot, g, old, ctx, notes) {
   out.steps = int(g.steps, 0, 1e6, 0);
   out.log = (Array.isArray(g.log) ? g.log : []).slice(-80).map((e) => (isObj(e) ? { text: str(e.text, 400), kind: str(e.kind, 12), tags: str(e.tags, 200) } : { text: str(e, 400) }));
   out.recent = (Array.isArray(g.recent) ? g.recent : []).slice(-5).map((x) => str(x, 200));
+  out.reso = (Array.isArray(g.reso) ? g.reso : []).slice(-RESO_N).map((x) => (SCHOOL_IDS.has(x) ? x : "")); // 流派共鳴 → report.js 的 RESO_N
   // ---------- 星源技能（彩蛋） ----------
   meta.eggs = isObj(meta.eggs) ? meta.eggs : {};
   if (kind === "world") {

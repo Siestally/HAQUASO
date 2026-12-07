@@ -911,6 +911,10 @@ button.danger:hover { background: #3a1c26; }
 .sch-row b { color: var(--sc); min-width: 92px; display: flex; flex-direction: column; }
 .sch-row b small { font-weight: 400; color: var(--dim); font-size: 11px; }
 .u-lv.sch-hint { color: var(--sc, #c4b5fd); }
+/* 流派共鳴（回報分類 → 流派，見 logic/report.js） */
+.chip.reso { color: var(--sc); border-style: dashed; border-color: color-mix(in srgb, var(--sc) 60%, transparent); letter-spacing: .02em; cursor: help; }
+.u-lv.reso-hint { color: var(--sc); font-weight: 700; }
+.up-card:has(.reso-hint) { box-shadow: 0 0 14px #fde68a2e; }
 
 /* ============ 互動練習關（tutorial.js） ============ */
 .coach { position: fixed; z-index: 90; width: min(380px, calc(100vw - 24px)); background: linear-gradient(180deg, #2a2150, #1c1730);

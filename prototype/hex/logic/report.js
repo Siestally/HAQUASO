@@ -10,21 +10,30 @@ const DV = (root.DV = root.DV || {});
 // ---------------- 現實回報 → 行動點 ----------------
 // 回報分類：同時也是「人生漢堡」裡的食材（顏色、形狀在 style.css 的 .ing-xxx）
 const CATEGORIES = [
-  { id: "study",    name: "學習・工作",   food: "起司",   icon: "🧀", w: 1.0, cap: 10, kind: "productive",
+  { id: "study",    name: "學習・工作",   food: "起司",   icon: "🧀", w: 1.0, cap: 10, kind: "productive", school: "star",
     keys: ["寫", "讀", "念", "報告", "作業", "工作", "程式", "上課", "開會", "code", "考試", "專題"] },
-  { id: "chores",   name: "家事",         food: "生菜",   icon: "🥬", w: 0.9, cap: 8,  kind: "productive",
+  { id: "chores",   name: "家事",         food: "生菜",   icon: "🥬", w: 0.9, cap: 8,  kind: "productive", school: "guard",
     keys: ["洗", "掃", "整理", "煮", "垃圾", "拖地", "收衣", "晾", "打掃"] },
-  { id: "exercise", name: "運動",         food: "番茄",   icon: "🍅", w: 1.1, cap: 10, kind: "productive",
+  { id: "exercise", name: "運動",         food: "番茄",   icon: "🍅", w: 1.1, cap: 10, kind: "productive", school: "fire",
     keys: ["運動", "跑步", "健身", "游泳", "散步", "騎車", "打球", "瑜珈", "爬山"] },
-  { id: "social",   name: "社交",         food: "煎蛋",   icon: "🍳", w: 0.6, cap: 6,  kind: "other",
+  { id: "social",   name: "社交",         food: "煎蛋",   icon: "🍳", w: 0.6, cap: 6,  kind: "other", school: "shadow",
     keys: ["朋友", "聊天", "聚餐", "家人", "約會", "電話", "社團"] },
-  { id: "rest",     name: "休息・吃飯",   food: "洋蔥",   icon: "🧅", w: 0.4, cap: 3,  kind: "rest",
+  { id: "rest",     name: "休息・吃飯",   food: "洋蔥",   icon: "🧅", w: 0.4, cap: 3,  kind: "rest", school: "frost",
     keys: ["休息", "吃", "睡", "喝水", "喝了", "午睡", "洗澡"] },
   { id: "phone",    name: "滑手機・耍廢", food: "肉排",   icon: "🥩", w: 0,   cap: 1,  kind: "procrastinate",
     keys: ["手機", "滑", "追劇", "耍廢", "發呆", "不想", "拖延", "躺", "遊戲", "YouTube", "IG", "抖音", "短影音"] },
-  { id: "other",    name: "其他",         food: "酸黃瓜", icon: "🥒", w: 0.5, cap: 5,  kind: "other", keys: [] },
+  { id: "other",    name: "其他",         food: "酸黃瓜", icon: "🥒", w: 0.5, cap: 5,  kind: "other", school: "venom", keys: [] },
 ];
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+
+// ---------------- 流派共鳴 ----------------
+// 每個回報分類對應一個技能流派（school），滑手機不對應任何流派。
+// S.reso 記住最近 RESO_N 次回報的流派（滑手機記成 ""），某流派出現越多次，
+// 三選一抽到該流派技能卡的機率越高（logic/game.js 的 offerUpgrades）：1 次 ×1.33、2 次 ×1.67、3 次以上 ×2。
+// 只影響「抽到什麼」，不直接讓角色變強。伺服器 rules.js 的 cleanGame 會檢查 reso。
+const RESO_N = 6;
+const resoCount = (S, school) => (school && Array.isArray(S.reso) ? S.reso.filter((x) => x === school).length : 0);
+const resoMul = (S, school) => 1 + Math.min(3, resoCount(S, school)) / 3;
 
 // 沒選分類時，用關鍵字猜。拖延的關鍵字優先（「滑手機不想寫報告」算耍廢，不算學習）
 function guessCategory(text) {
@@ -59,6 +68,7 @@ function applyReport(S, r) {
   const c = CAT[catId] || CAT.other;
   const calc = calcSteps(catId, r.minutes);
   S.steps += calc.steps;
+  S.reso = (Array.isArray(S.reso) ? S.reso : []).concat(c.school || "").slice(-RESO_N); // 流派共鳴
   let healed = 0;
   if (!S.battle) {
     if (c.kind === "rest") healed = Math.min(20, Math.round(calc.minutes / 3));
@@ -73,8 +83,8 @@ function applyReport(S, r) {
   // 戰鬥中回報有生產力的事 → 現實之力（時間越久越痛，最多 +12）
   const strikeBonus = c.kind === "productive" ? Math.min(12, 4 + Math.round(calc.minutes / 10)) : 0;
   return { gain: calc.steps, detail: calc.detail, minutes: calc.minutes, category: catId, healed, spawned,
-    strike: !!S.battle && strikeBonus > 0, strikeBonus };
+    strike: !!S.battle && strikeBonus > 0, strikeBonus, school: c.school || null, reso: resoCount(S, c.school) };
 }
 
-Object.assign(DV, { CATEGORIES, CAT, guessCategory, calcSteps, applyReport });
+Object.assign(DV, { CATEGORIES, CAT, guessCategory, calcSteps, applyReport, RESO_N, resoCount, resoMul });
 })(typeof window !== "undefined" ? window : globalThis);
