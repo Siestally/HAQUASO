@@ -921,3 +921,6 @@ button.danger:hover { background: #3a1c26; }
 .lv-desc { color: #a5f3fc; font-weight: 700; }
 .up-card.lv-card { border-color: #67e8f9; }
 .up-card.lv-card .u-tag { color: #a5f3fc; }
+
+/* ============ 菁英詞綴 ============ */
+.badge.affix { border-color: #e11d48; color: #fecdd3; background: #3b0f1d; font-weight: 800; cursor: help; }

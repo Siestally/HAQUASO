@@ -19,6 +19,8 @@ function startBattle(S, hexKey, kind) {
   S.p.mp = S.p.maxMp;
   const b = S.battle;
   b.log.push(`⚔️ ${enemies.map((e) => e.emoji + e.name).join("、")} 出現了！`);
+  const aff = enemies.filter((e) => e.affix && e.affix.length);
+  if (aff.length) b.log.push(`💀 菁英詞綴：${aff.map((e) => `${e.name}（${e.affix.map((a) => DV.AFFIXES[a].emoji + DV.AFFIXES[a].name).join("、")}）`).join("；")}`);
   if (kind === "boss") b.log.push("🐉 拖延巨龍：「再滑五分鐘就好……你明明也這麼想的，對吧？」");
   if (kind === "secret") {
     b.log.push("🦥 怠惰：「……好麻煩。你就不能明天再來嗎？」");
@@ -88,6 +90,7 @@ function dealTo(S, e, base, log, o = {}) {
   if (!crit) crit = DV.chance(S, p.crit + (o.critBonus || 0) + (p.enchant > 0 ? 0.15 : 0) + (tShadow ? 0.1 : 0) + (lv >= 3 && casting === "shadow" ? 0.2 : 0));
   let dmg = base * schoolMul * (p.rage > 0 ? 1.5 : 1) * (p.enchant > 0 ? 1.25 : 1) * (p.weak > 0 ? 0.7 : 1) * (e.vuln > 0 ? 1.3 : 1) * (crit ? p.critDmg + (tShadow >= 2 ? 0.4 : 0) : 1);
   if (e.lazy && !e.lazyBroken && !o.ignoreLazy) dmg *= 0.1; // 躺平結界：只剩 10%
+  if (!o.pierce && DV.hasAffix(e, "armored")) dmg *= 0.75; // 詞綴：堅硬
   dmg = Math.max(1, Math.round(dmg));
   let d = dmg;
   if (e.shield > 0 && !o.pierce) { const ab = Math.min(e.shield, d); e.shield -= ab; d -= ab; }
@@ -118,12 +121,19 @@ function killEnemy(S, e, log) {
   log.push(`  💀 ${e.emoji}${e.name} 被擊倒了！`);
   fx({ k: "kill", uid: e.uid });
   if (e.id === "bomb" && !e.exploded) hitPlayer(S, e, 3, log, "  💣 炸彈碎片噴到你", true);
+  // 詞綴：分裂（分身不會再分裂）
+  if (DV.hasAffix(e, "split") && !e.splitChild && spawn(S, e.id, log)) {
+    const c = S.battle.enemies[S.battle.enemies.length - 1];
+    c.hp = c.maxHp = Math.max(1, Math.round(e.maxHp * 0.4)); c.splitChild = true; c.name = e.name + "的分身";
+    log.push(`  🧬 ${e.name} 分裂了！`);
+  }
 }
 // 怪物打玩家（所有傷害都走這裡）
 function hitPlayer(S, e, base, log, label, raw) {
   const p = S.p;
   if (!raw && p.evade > 0) { p.evade--; log.push(`${label}……但只打到殘影！`); fx({ k: "pevade", uid: e.uid }); return -1; } // -1 = 閃過
-  let dmg = raw ? base : base * (e.weak > 0 ? 0.7 : 1) * (p.vuln > 0 ? 1.3 : 1) * (1 + 0.25 * (e.rage || 0));
+  const berserk = !raw && DV.hasAffix(e, "berserk") && e.hp < e.maxHp / 2 ? 1.5 : 1; // 詞綴：狂暴
+  let dmg = raw ? base : base * berserk * (e.weak > 0 ? 0.7 : 1) * (p.vuln > 0 ? 1.3 : 1) * (1 + 0.25 * (e.rage || 0));
   dmg = Math.max(0, Math.round(dmg));
   let d = dmg;
   if (p.shield > 0) {
@@ -134,6 +144,8 @@ function hitPlayer(S, e, base, log, label, raw) {
   S.battle.lastHit = e.name;
   fx({ k: "phit", uid: e.uid, id: e.id, dmg: d, blocked: dmg - d, raw: !!raw, php: p.hp, pmax: p.maxHp });
   log.push(`${label}，你受到 ${d} 傷害${dmg > d ? `（護盾擋下 ${dmg - d}）` : ""}`);
+  if (!raw && d > 0 && e.alive && DV.hasAffix(e, "vampiric")) { const h = Math.min(e.maxHp - e.hp, Math.round(d * 0.5)); if (h > 0) { e.hp += h; log.push(`  🩸 ${e.name} 吸血 +${h}`); } }
+  if (!raw && d > 0 && DV.hasAffix(e, "corrode") && DV.chance(S, 1 - Math.min(0.95, p.effRes))) { p.poison += 2; log.push(`  🧪 腐蝕：你中毒 +2（現在 ${p.poison} 層）`); }
   return d;
 }
 
@@ -244,6 +256,7 @@ function enemyPhase(S, log) {
       e.hp = Math.max(0, e.hp - pd); fx({ k: "dot", uid: e.uid, dmg: dd, hp: e.hp, max: e.maxHp }); log.push(`☠️ ${e.emoji}${e.name} 毒發，受到 ${pd} 傷害`); e.poison--;
       if (e.hp <= 0) { killEnemy(S, e, log); continue; }
     }
+    if (DV.hasAffix(e, "regen") && e.hp < e.maxHp && !(e.poison > 0)) { const h = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * 0.08))); e.hp += h; log.push(`💗 ${e.emoji}${e.name} 再生 +${h}`); fx({ k: "eheal", uid: e.uid, from: e.uid, v: h, hp: e.hp, max: e.maxHp }); }
     if (e.stun > 0) { e.stun--; if (e.id === "dragon") e.phase = 0; log.push(`💫 ${e.emoji}${e.name} 暈眩中，無法行動`); decay(e); continue; }
     fx({ k: "act", uid: e.uid, id: e.id, phase: e.phase });
     DV.enemyAct(S, e, log);
@@ -264,7 +277,7 @@ function winBattle(S, log) {
   c.done = true;
   S.kills += b.enemies.length; S.battlesWon++;
   if (p.skills.includes("umbra")) p.umbraCharge = Math.min(3, (p.umbraCharge || 0) + 1); // 暗影值 +1
-  const gold = b.enemies.length * DV.ri(S, 4, 8) + (b.kind === "elite" ? 15 : 0);
+  const gold = b.enemies.length * DV.ri(S, 4, 8) + (b.kind === "elite" ? 15 : 0) + b.enemies.reduce((a, e) => a + 5 * ((e.affix && e.affix.length) || 0), 0); // 每個詞綴 +5 金幣
   p.gold += gold;
   const heal = Math.round(p.maxHp * DV.BAL.waveHeal);
   p.hp = Math.min(p.maxHp, p.hp + heal);

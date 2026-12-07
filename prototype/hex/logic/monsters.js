@@ -70,7 +70,39 @@ function makeWave(S, kind) {
   else if (kind === "secret") ids = ["sloth"];
   else if (kind === "portal") ids = DV.pick(S, WAVES.portal[Math.min(f, 1)]);
   else ids = DV.pick(S, WAVES[kind === "elite" ? "elite" : "combat"][Math.min(f, 2)]);
-  return ids.map((id, i) => makeEnemy(S, id, i));
+  const wave = ids.map((id, i) => makeEnemy(S, id, i));
+  // 菁英戰：每隻都有 1 個詞綴（第三層的第一隻有 2 個）；第二層的傳送門守衛：第一隻有 1 個
+  if (kind === "elite") wave.forEach((e, i) => addAffixes(S, e, f >= 2 && i === 0 ? 2 : 1));
+  else if (kind === "portal" && f >= 1) addAffixes(S, wave[0], 1);
+  return wave;
+}
+
+// ---------------- 菁英詞綴 ----------------
+// 菁英怪和傳送門守衛身上會隨機帶詞綴，讓同一種怪也有不同打法。效果寫在 logic/combat.js（搜尋 hasAffix）
+// not：這些怪不會抽到這個詞綴（本來就有類似能力，或會變得不合理）
+const AFFIXES = {
+  berserk:  { name: "狂暴", emoji: "😡", desc: "血量低於一半時，造成的傷害 ×1.5" },
+  armored:  { name: "堅硬", emoji: "🪨", desc: "受到的傷害 -25%（穿刺類、無視護盾的攻擊不受影響）" },
+  regen:    { name: "再生", emoji: "💗", desc: "每回合回復 8% 最大生命（中毒可以壓制它）" },
+  split:    { name: "分裂", emoji: "🧬", desc: "被擊倒時分裂出一隻 40% 血量的分身", not: ["bomb", "tv"] },
+  vampiric: { name: "吸血", emoji: "🩸", desc: "打中你時回復造成傷害的 50%", not: ["vamp"] },
+  thorns:   { name: "荊棘", emoji: "🌵", desc: "受到傷害時把 20% 反彈給你", not: ["mirror"] },
+  swift:    { name: "迅捷", emoji: "💨", desc: "20% 機率閃避單體攻擊（範圍技能、中毒閃不掉）", not: ["shadow"] },
+  corrode:  { name: "腐蝕", emoji: "🧪", desc: "打中你時讓你中毒 +2（效果抗性可以防）" },
+};
+const AFFIX_IDS = Object.keys(AFFIXES);
+const hasAffix = (e, a) => !!(e.affix && e.affix.includes(a));
+function addAffixes(S, e, n) {
+  e.affix = e.affix || [];
+  for (let k = 0; k < n; k++) {
+    const pool = AFFIX_IDS.filter((a) => !e.affix.includes(a) && !(AFFIXES[a].not || []).includes(e.id));
+    if (!pool.length) break;
+    const a = DV.pick(S, pool);
+    e.affix.push(a);
+    if (a === "thorns") e.reflect = Math.max(e.reflect || 0, 0.2);
+    if (a === "swift") e.dodge = Math.max(e.dodge || 0, 0.2);
+  }
+  e.hp = e.maxHp = Math.round(e.maxHp * (1 + 0.1 * e.affix.length)); // 每個詞綴血量 +10%
 }
 
 function enemyAct(S, e, log) {
@@ -231,5 +263,5 @@ function estimate(S, e) {
   return d * (e.weak > 0 ? 0.7 : 1) * (p.vuln > 0 ? 1.3 : 1);
 }
 
-Object.assign(DV, { MON, WAVES, enemyMul, makeEnemy, makeWave, enemyAct, intent, estimate });
+Object.assign(DV, { MON, WAVES, enemyMul, makeEnemy, makeWave, enemyAct, intent, estimate, AFFIXES, hasAffix, addAffixes });
 })(typeof window !== "undefined" ? window : globalThis);

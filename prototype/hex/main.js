@@ -207,7 +207,7 @@ function renderBattle(hitUids = []) {
     else if (e.uid === target) cls.push("target");
     else if (!valid.has(e.uid)) cls.push("untargetable");
     if (warn) cls.push("danger");
-    const badges = [];
+    const badges = (e.affix || []).filter(() => e.alive).map((a) => `<span class="badge affix" title="${esc(G.AFFIXES[a].desc)}">${G.AFFIXES[a].emoji} ${G.AFFIXES[a].name}</span>`); // 菁英詞綴
     if (e.lazy && e.alive) badges.push('<span class="badge lazy">💤 躺平結界 -90%</span>');
     if (e.taunt && e.alive) badges.push('<span class="badge taunt">🗿 嘲諷</span>');
     if (e.shield > 0) badges.push(`<span class="badge shield">🛡️ ${e.shield}</span>`);
@@ -219,7 +219,7 @@ function renderBattle(hitUids = []) {
     if (e.dodge && e.alive) badges.push(`<span class="badge">👤 閃避 ${Math.round(e.dodge * 100)}%</span>`);
     if (e.reflect && e.alive) badges.push(`<span class="badge">🪞 反彈 ${Math.round(e.reflect * 100)}%</span>`);
     const elabel = `${e.name}，生命 ${e.hp}／${e.maxHp}${e.uid === target ? "，目前的目標" : ""}${!e.alive ? "，已倒下" : ""}`;
-    return `<div class="${cls.join(" ")}" data-uid="${e.uid}" title="${esc(e.desc)}" role="button" aria-label="${esc(elabel)}"${e.alive && valid.has(e.uid) ? ' tabindex="0"' : ""} aria-pressed="${e.uid === target}">
+    return `<div class="${cls.join(" ")}" data-uid="${e.uid}" title="${esc(e.desc + (e.affix && e.affix.length ? "\n" + e.affix.map((x) => `${G.AFFIXES[x].emoji} ${G.AFFIXES[x].name}：${G.AFFIXES[x].desc}`).join("\n") : ""))}" role="button" aria-label="${esc(elabel)}"${e.alive && valid.has(e.uid) ? ' tabindex="0"' : ""} aria-pressed="${e.uid === target}">
       <span class="e-info">ⓘ</span>
       <div class="e-emoji ${hitUids.includes(e.uid) ? "hit" : ""}">${e.emoji}</div>
       <div class="e-name">${esc(e.name)}</div>
