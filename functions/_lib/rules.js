@@ -21,7 +21,7 @@
 // 這個檔案沒有 onRequest，所以不會變成網址。
 // =====================================================================
 export const RULES = {
-  startSteps: 6, stepFactor: 1.5, startSlots: 3, maxSlots: 5, floors: 3, ddaMax: 0.15,
+  startSteps: 6, stepFactor: 2.25, startSlots: 3, maxSlots: 5, floors: 3, ddaMax: 0.15,
   minMinutes: 5, maxMinutes: 600,
   dayMinutes: 1440, dayReports: 30,            // 每天（玩家當地時間）
   rollMinutes: 2880, rollReports: 60,          // 任何 24 小時內（防止改時區鑽漏洞）
