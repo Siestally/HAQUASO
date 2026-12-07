@@ -309,8 +309,13 @@ export function buildSummary(games, records, meta, now, tz) {
   const weekStart = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - ((local.getUTCDay() + 6) % 7)) + tz * 60e3;
   const week = records.filter((r) => r.ts >= weekStart);
   const days = new Set(records.map((r) => dayKey(r.ts, tz)));
-  let streak = 0, d = days.has(today) ? now : now - 864e5;
-  while (days.has(dayKey(d, tz))) { streak++; d -= 864e5; }
+  // 休息日不懲罰：每 7 天可以休息 1 天（前後兩天都有回報），連續不斷但不加天數（跟 main.js lifeStats 同規則）
+  let streak = 0, lastRest = -99, d = days.has(today) ? now : now - 864e5;
+  for (let i = 0; ; i++, d -= 864e5) {
+    if (days.has(dayKey(d, tz))) streak++;
+    else if (i - lastRest >= 7 && days.has(dayKey(d - 864e5, tz))) lastRest = i;
+    else break;
+  }
   const w = games.dualWorld, dl = games.dualDaily;
   return {
     life: {

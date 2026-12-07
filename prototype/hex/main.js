@@ -65,9 +65,15 @@ function lifeStats() {
   const ws = new Date(now); ws.setHours(0, 0, 0, 0); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));
   const week = records.filter((r) => r.ts >= ws.getTime());
   const days = new Set(records.map((r) => dayKey(r.ts)));
-  let streak = 0; const d = new Date(now);
+  // 連續天數：休息日不懲罰——每 7 天可以休息 1 天（前後兩天都有回報），連續不會斷，但休息那天不加天數
+  // 伺服器 rules.js buildSummary 用一樣的規則算好友排行
+  let streak = 0, lastRest = -99; const d = new Date(now);
   if (!days.has(today)) d.setDate(d.getDate() - 1); // 今天還沒回報，不算斷掉
-  while (days.has(dayKey(d.getTime()))) { streak++; d.setDate(d.getDate() - 1); }
+  for (let i = 0; ; i++) {
+    if (days.has(dayKey(d.getTime()))) streak++;
+    else { const prev = new Date(d); prev.setDate(prev.getDate() - 1); if (i - lastRest >= 7 && days.has(dayKey(prev.getTime()))) lastRest = i; else break; }
+    d.setDate(d.getDate() - 1);
+  }
   return {
     todayMin: records.filter((r) => dayKey(r.ts) === today).reduce((a, r) => a + r.minutes, 0),
     weekMin: week.reduce((a, r) => a + r.minutes, 0), weekLayers: week.length, streak,
@@ -836,17 +842,22 @@ function renderYear(animate) {
   // 統計
   const lit = list.filter((s) => s.info && s.info.total > 0);
   const totalMin = lit.reduce((a, s) => a + s.info.total, 0);
-  let best = 0, run = 0; for (const s of list) { if (s.info && s.info.total > 0) best = Math.max(best, ++run); else if (!s.future) run = 0; }
+  // 休息日（跟 lifeStats 同規則）：前後兩天都點亮、而且前 6 天內沒休息過 → 畫成小月亮，連續不斷
+  const litAt = (i) => !!(list[i] && list[i].info && list[i].info.total > 0);
+  let lastRest = -99;
+  for (let i = 1; i < list.length - 1; i++) if (!litAt(i) && litAt(i - 1) && litAt(i + 1) && i - lastRest >= 7) { list[i].rest = true; lastRest = i; }
+  let best = 0, run = 0; for (const s of list) { if (s.info && s.info.total > 0) best = Math.max(best, ++run); else if (!s.future && !s.rest) run = 0; }
+  const rests = list.filter((s) => s.rest).length;
   const bySchool = {}; for (const s of lit) for (const [c, m] of Object.entries(s.info.o)) { const sc = G.CAT[c] && G.CAT[c].school; if (sc) bySchool[sc] = (bySchool[sc] || 0) + m; }
   const topSc = Object.entries(bySchool).sort((a, b) => b[1] - a[1])[0];
   const topX = topSc && G.SCHOOL[topSc[0]];
   const statText = lit.length
-    ? `這一年點亮了 ${lit.length} 顆星・共 ${(totalMin / 60).toFixed(1)} 小時・最長連續 ${best} 天${topX ? `・最常共鳴：${topX.emoji} ${topX.name}` : ""}`
+    ? `這一年點亮了 ${lit.length} 顆星・共 ${(totalMin / 60).toFixed(1)} 小時・最長連續 ${best} 天${rests ? `・🌙 休息 ${rests} 天` : ""}${topX ? `・最常共鳴：${topX.emoji} ${topX.name}` : ""}`
     : "這一年還沒有星星。回報一件現實中的事，今天的位置就會亮起來！";
   $("yearStats").textContent = statText;
   $("yearCanvas").setAttribute("aria-label", `${y} 年的年度星圖。${statText}`);
   $("yearLegend").innerHTML = G.CATEGORIES.filter((c) => c.school).map((c) => { const x = G.SCHOOL[c.school]; return `<span class="chip" data-sch="${x.id}"><i class="year-dot"></i>${c.icon} ${esc(c.name)} → ${x.emoji} ${x.name}</span>`; }).join("")
-    + '<span class="chip"><i class="year-dot dim"></i>🥩 只有滑手機</span>';
+    + '<span class="chip"><i class="year-dot dim"></i>🥩 只有滑手機</span><span class="chip">🌙 休息日（每 7 天 1 天，連續不會斷）</span>';
   // 畫布大小
   const cv = $("yearCanvas"), wrap = $("yearWrap"), W = Math.max(280, Math.min(760, wrap.clientWidth || 600)), H = Math.min(Math.round(W * 0.82), Math.max(300, innerHeight - 300)); // 整個視窗要放得進螢幕
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -888,7 +899,9 @@ function drawYear(g, W, H, dpr, y, p) {
   g.lineWidth = 1.2;
   for (let i = 1; i < shown; i++) {
     const a = yearStars[i - 1], b = yearStars[i];
-    if (a.info && a.info.total > 0 && b.info && b.info.total > 0) { g.globalAlpha = 0.45; g.strokeStyle = b.col; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+    const la = a.info && a.info.total > 0, lb = b.info && b.info.total > 0;
+    if (la && lb) { g.globalAlpha = 0.45; g.strokeStyle = b.col; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+    else if ((la && b.rest) || (a.rest && lb)) { g.globalAlpha = 0.35; g.strokeStyle = "#fde68a"; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]); } // 經過休息日：虛線
   }
   // 星星（不用 lighter 疊加，不然相鄰的光暈會糊成一片白）
   for (let i = 0; i < yearStars.length; i++) {
@@ -902,6 +915,9 @@ function drawYear(g, W, H, dpr, y, p) {
       g.globalAlpha = 0.32; g.fillStyle = gl; g.beginPath(); g.arc(s.x, s.y, r * 2.6, 0, Math.PI * 2); g.fill();
       g.globalAlpha = 1; g.fillStyle = s.col; g.beginPath(); g.arc(s.x, s.y, r, 0, Math.PI * 2); g.fill();
       if (r > 2.4) { g.fillStyle = "#ffffff"; g.globalAlpha = 0.85; g.beginPath(); g.arc(s.x, s.y, r * 0.35, 0, Math.PI * 2); g.fill(); } // 亮的日子中間有白色星芯
+    } else if (s.rest) { // 休息日：小月亮（圓減掉偏一點的圓）
+      const r = 3.2 * (0.4 + 0.6 * fresh);
+      g.globalAlpha = 0.9; g.fillStyle = "#fde68a"; g.beginPath(); g.arc(s.x, s.y, r, 0, Math.PI * 2); g.arc(s.x + r * 0.55, s.y - r * 0.35, r * 0.85, 0, Math.PI * 2, true); g.fill("evenodd");
     } else { g.globalAlpha = s.info ? 0.45 : 0.18; g.fillStyle = s.info ? "#64748b" : "#94a3b8"; g.beginPath(); g.arc(s.x, s.y, s.size, 0, Math.PI * 2); g.fill(); }
   }
   const td = yearStars.find((s) => s.today);
@@ -921,7 +937,7 @@ function showYearTip(s, pinned) {
   const parts = s.info ? G.CATEGORIES.filter((c) => s.info.o[c.id]).map((c) => `${c.icon} ${esc(c.name)} ${fmtMin(s.info.o[c.id])}`) : [];
   const hasDetail = records.some((r) => dayKey(r.ts) === s.k);
   tip.innerHTML = `<b>${s.d.getMonth() + 1} 月 ${s.d.getDate()} 日（週${WD[s.d.getDay()]}）</b>` +
-    (parts.length ? `<div>${parts.join("<br>")}</div>` : "<div class=\"sub\">這天沒有回報，休息也很好。</div>") +
+    (parts.length ? `<div>${parts.join("<br>")}</div>` : (s.rest ? "<div class=\"sub\">🌙 休息日：前後都有回報，連續沒有中斷。</div>" : "<div class=\"sub\">這天沒有回報，休息也很好。</div>")) +
     (pinned && hasDetail ? `<button class="ghost" data-yday="${s.k}">🍔 看這天的漢堡</button>` : pinned && parts.length ? '<div class="sub">詳細紀錄只保留 180 天，這裡只剩摘要。</div>' : "");
   tip.hidden = false;
   const wr = $("yearWrap").getBoundingClientRect(), cr = $("yearCanvas").getBoundingClientRect();
